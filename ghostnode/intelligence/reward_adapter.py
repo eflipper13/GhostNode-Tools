@@ -10,7 +10,8 @@ from dataclasses import asdict, dataclass, replace
 from enum import StrEnum
 from typing import Any, Callable
 
-from ghostnode.intelligence.rewards import DataCompleteness, RewardAttribution, attribute_reward
+from ghostnode.intelligence.rewards import (MAX_ATOMIC, DataCompleteness,
+                                            RewardAttribution, attribute_reward)
 from ghostnode.intelligence.prevout_resolver import PrevoutResolver, PrevoutStatus
 
 RPC = Callable[[str, list[Any] | None], tuple[Any, str | None]]
@@ -229,20 +230,34 @@ def normalize_reward_transaction(block: dict[str, Any], rpc: RPC,
                         tuple[int | None, dict[str, Any] | None, OwnershipStatus, str | None]] = {}
     address_cache: dict[str, tuple[OwnershipStatus, str | None]] = {}
 
+    raw_inputs = tx.get("vin")
+    raw_outputs = tx.get("vout")
     normalized_inputs: list[NormalizedInput] = []
-    for item in tx.get("vin", []):
-        if not isinstance(item, dict) or not isinstance(item.get("txid"), str) or not isinstance(item.get("vout"), int):
+    if not isinstance(raw_inputs, list):
+        raw_inputs = []
+    for item in raw_inputs:
+        if (not isinstance(item, dict) or not isinstance(item.get("txid"), str)
+                or isinstance(item.get("vout"), bool) or not isinstance(item.get("vout"), int)):
             normalized_inputs.append(NormalizedInput(None, None, None, None, OwnershipStatus.UNKNOWN, None, EvidenceStatus.UNKNOWN))
             continue
         value, script, owner, source = _prevout(
             rpc, item["txid"], item["vout"], block_context,
             prevout_cache, address_cache,
         )
-        normalized_inputs.append(NormalizedInput(item["txid"], item["vout"], value, script, owner, source, EvidenceStatus.VERIFIED if value is not None else EvidenceStatus.UNKNOWN))
+        verified = value is not None and 0 <= value <= MAX_ATOMIC and owner is OwnershipStatus.CONFIRMED
+        normalized_inputs.append(NormalizedInput(
+            item["txid"], item["vout"], value, script, owner, source,
+            EvidenceStatus.VERIFIED if verified else EvidenceStatus.UNKNOWN,
+        ))
 
     normalized_outputs: list[NormalizedOutput] = []
-    for item in tx.get("vout", []):
-        if not isinstance(item, dict) or not isinstance(item.get("n"), int):
+    outputs_well_formed = isinstance(raw_outputs, list) and bool(raw_outputs)
+    if not isinstance(raw_outputs, list):
+        raw_outputs = []
+    for item in raw_outputs:
+        if (not isinstance(item, dict) or isinstance(item.get("n"), bool)
+                or not isinstance(item.get("n"), int) or item["n"] < 0):
+            outputs_well_formed = False
             continue
         script = item.get("scriptPubKey") if isinstance(item.get("scriptPubKey"), dict) else None
         data_output = _is_ghost_data_output(item)
@@ -252,25 +267,68 @@ def normalize_reward_transaction(block: dict[str, Any], rpc: RPC,
         output_class = item.get("output_class") if isinstance(item.get("output_class"), str) else None
         if output_class is None:
             output_class = "data" if data_output else "unknown"
+        output_value = _atomic(item.get("value"))
+        output_valid = (output_value is not None and 0 <= output_value <= MAX_ATOMIC)
+        output_verified = data_output or (
+            output_valid and owner is OwnershipStatus.CONFIRMED
+        )
         normalized_outputs.append(NormalizedOutput(
-            item["n"], _atomic(item.get("value")), output_class, script, addresses,
+            item["n"], output_value, output_class, script, addresses,
             _addresses(script, "stakeaddresses"), "OP_ISCOINSTAKE" in str(script.get("asm", "")) if script else False,
-            owner, source, EvidenceStatus.VERIFIED if owner is OwnershipStatus.CONFIRMED else EvidenceStatus.UNKNOWN,
+            owner, source, EvidenceStatus.VERIFIED if output_verified else EvidenceStatus.UNKNOWN,
         ))
 
-    complete_inputs = bool(normalized_inputs) and all(item.value_atomic is not None for item in normalized_inputs)
+    input_refs = [(item.prev_txid, item.prev_vout) for item in normalized_inputs]
+    complete_inputs = (
+        isinstance(tx.get("vin"), list) and bool(normalized_inputs)
+        and len(set(input_refs)) == len(input_refs)
+        and all(
+            isinstance(item.prev_txid, str) and len(item.prev_txid) == 64
+            and all(char in "0123456789abcdefABCDEF" for char in item.prev_txid)
+            and isinstance(item.prev_vout, int) and not isinstance(item.prev_vout, bool)
+            and item.prev_vout >= 0
+            and isinstance(item.value_atomic, int) and not isinstance(item.value_atomic, bool)
+            and 0 <= item.value_atomic <= MAX_ATOMIC
+            and item.ownership_status is OwnershipStatus.CONFIRMED
+            and item.confidence is EvidenceStatus.VERIFIED
+            for item in normalized_inputs
+        )
+    )
+    input_total = sum(item.value_atomic for item in normalized_inputs if item.value_atomic is not None)
+    complete_inputs = complete_inputs and input_total <= MAX_ATOMIC
+
+    output_indexes = [item.vout for item in normalized_outputs]
+    outputs_well_formed = (
+        outputs_well_formed
+        and len(normalized_outputs) == len(raw_outputs)
+        and len(set(output_indexes)) == len(output_indexes)
+        and set(output_indexes) == set(range(len(raw_outputs)))
+    )
+    outputs_evidence_complete = outputs_well_formed and all(
+        (item.output_class == "data" and item.value_atomic is None
+         and item.confidence is EvidenceStatus.VERIFIED)
+        or (item.output_class != "data" and isinstance(item.value_atomic, int)
+            and not isinstance(item.value_atomic, bool)
+            and 0 <= item.value_atomic <= MAX_ATOMIC
+            and item.ownership_status is OwnershipStatus.CONFIRMED
+            and item.confidence is EvidenceStatus.VERIFIED)
+        for item in normalized_outputs
+    )
     ghost_pos = _ghost_pos_transaction(tx)
     monetary_outputs = [item for item in normalized_outputs if item.value_atomic is not None]
     owned_outputs = [item for item in monetary_outputs if item.ownership_status is OwnershipStatus.CONFIRMED]
-    if (ghost_pos and len(normalized_inputs) == 1 and complete_inputs and len(owned_outputs) == 1
-            and len(monetary_outputs) == 1
-            and owned_outputs[0].value_atomic >= normalized_inputs[0].value_atomic):
+    if (ghost_pos and complete_inputs and outputs_evidence_complete
+            and len(owned_outputs) == 1 and len(monetary_outputs) == 1
+            and owned_outputs[0].confidence is EvidenceStatus.VERIFIED
+            and owned_outputs[0].value_atomic is not None
+            and owned_outputs[0].value_atomic >= input_total):
         index = normalized_outputs.index(owned_outputs[0])
         normalized_outputs[index] = replace(owned_outputs[0], output_class="principal",
-                                            principal_value_atomic=normalized_inputs[0].value_atomic)
+                                            principal_value_atomic=input_total)
     # Keep the normalized pipeline in integer atomic units end to end.
     v2_inputs = [{"prev_txid": item.prev_txid, "prev_vout": item.prev_vout,
-                  "value_atomic": item.value_atomic}
+                  "value_atomic": item.value_atomic,
+                  "owner_verified": item.ownership_status is OwnershipStatus.CONFIRMED}
                  for item in normalized_inputs]
     v2_outputs = [{"vout": item.vout,
                    "value_atomic": item.value_atomic,
@@ -284,7 +342,8 @@ def normalize_reward_transaction(block: dict[str, Any], rpc: RPC,
     ambiguous_class = any(item.ownership_status is OwnershipStatus.CONFIRMED and item.output_class == "unknown"
                           for item in normalized_outputs)
     attribution = attribute_reward(v2_inputs, v2_outputs)
-    if invalid_class or ambiguous_class:
+    if (invalid_class or ambiguous_class or not complete_inputs
+            or not outputs_well_formed or not outputs_evidence_complete):
         attribution = RewardAttribution(
             attribution.input_value_atomic, None, None, None,
             DataCompleteness.PARTIAL, False,

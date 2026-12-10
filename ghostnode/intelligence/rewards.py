@@ -45,32 +45,49 @@ def attribute_reward(inputs: list[dict[str, Any]], outputs: list[dict[str, Any]]
     input_values = [_atomic_field(item) for item in inputs]
     if any(value is None for value in input_values):
         return RewardAttribution(None, None, None, None, DataCompleteness.PARTIAL, False)
+    if any(item.get("owner_verified") is not True for item in inputs):
+        return RewardAttribution(sum(input_values), None, None, None, DataCompleteness.PARTIAL, False)
+    input_total = sum(input_values)
+    if input_total > MAX_ATOMIC:
+        return RewardAttribution(None, None, None, None, DataCompleteness.PARTIAL, False)
     prevouts = [(item.get("prev_txid"), item.get("prev_vout")) for item in inputs]
     if any(txid is None or not isinstance(vout, int) or isinstance(vout, bool) for txid, vout in prevouts):
-        return RewardAttribution(sum(input_values), None, None, None, DataCompleteness.PARTIAL, False)
+        return RewardAttribution(input_total, None, None, None, DataCompleteness.PARTIAL, False)
     if len(set(prevouts)) != len(prevouts):
-        return RewardAttribution(sum(input_values), None, None, None, DataCompleteness.PARTIAL, False)
+        return RewardAttribution(input_total, None, None, None, DataCompleteness.PARTIAL, False)
     vouts = [item.get("vout") for item in outputs]
-    if any(not isinstance(vout, int) or isinstance(vout, bool) for vout in vouts) or len(set(vouts)) != len(vouts):
-        return RewardAttribution(sum(input_values), None, None, None, DataCompleteness.PARTIAL, False)
+    if (any(not isinstance(vout, int) or isinstance(vout, bool) or vout < 0 for vout in vouts)
+            or len(set(vouts)) != len(vouts)
+            or set(vouts) != set(range(len(outputs)))):
+        return RewardAttribution(input_total, None, None, None, DataCompleteness.PARTIAL, False)
     allowed = {"principal", "wallet_reward", "unknown", "data"}
     if any(item.get("output_class") not in allowed for item in outputs):
-        return RewardAttribution(sum(input_values), None, None, None, DataCompleteness.PARTIAL, False)
+        return RewardAttribution(input_total, None, None, None, DataCompleteness.PARTIAL, False)
+    if any(
+        item.get("output_class") == "unknown"
+        or (item.get("output_class") == "data" and _atomic_field(item) is not None)
+        or (item.get("output_class") in {"principal", "wallet_reward"}
+            and _atomic_field(item) is None)
+        for item in outputs
+    ):
+        return RewardAttribution(input_total, None, None, None, DataCompleteness.PARTIAL, False)
     monetary_outputs = [item for item in outputs
                         if item.get("value_atomic", item.get("value")) is not None]
     if not monetary_outputs:
-        return RewardAttribution(sum(input_values), None, None, None, DataCompleteness.PARTIAL, False)
+        return RewardAttribution(input_total, None, None, None, DataCompleteness.PARTIAL, False)
     values = [_atomic_field(item) for item in monetary_outputs]
     if any(value is None for value in values):
-        return RewardAttribution(sum(input_values), None, None, None, DataCompleteness.PARTIAL, False)
+        return RewardAttribution(input_total, None, None, None, DataCompleteness.PARTIAL, False)
+    if sum(values) > MAX_ATOMIC:
+        return RewardAttribution(input_total, None, None, None, DataCompleteness.PARTIAL, False)
     if any(item.get("output_class") == "unknown" for item in monetary_outputs):
-        return RewardAttribution(sum(input_values), None, None, None, DataCompleteness.PARTIAL, False)
+        return RewardAttribution(input_total, None, None, None, DataCompleteness.PARTIAL, False)
     if any(item.get("output_class") in {"principal", "wallet_reward"} and item.get("owner_verified") is not True
            for item in monetary_outputs):
-        return RewardAttribution(sum(input_values), None, None, None, DataCompleteness.PARTIAL, False)
+        return RewardAttribution(input_total, None, None, None, DataCompleteness.PARTIAL, False)
     wallet_outputs = [item for item in monetary_outputs if isinstance(item, dict) and item.get("owner_verified") is True]
     if not wallet_outputs or any(_atomic_field(item) is None for item in wallet_outputs):
-        return RewardAttribution(sum(input_values), None, None, None, DataCompleteness.PARTIAL, False)
+        return RewardAttribution(input_total, None, None, None, DataCompleteness.PARTIAL, False)
     total_wallet = sum(_atomic_field(item) for item in wallet_outputs)
     principal_parts = []
     for item in wallet_outputs:
@@ -80,16 +97,16 @@ def attribute_reward(inputs: list[dict[str, Any]], outputs: list[dict[str, Any]]
         principal_parts.append(explicit_principal if explicit_principal is not None else
                                _atomic_field(item))
     if any(value is None or value < 0 for value in principal_parts):
-        return RewardAttribution(sum(input_values), None, None, None, DataCompleteness.PARTIAL, False)
+        return RewardAttribution(input_total, None, None, None, DataCompleteness.PARTIAL, False)
     principal = sum(value for value in principal_parts if value is not None)
-    if principal > sum(input_values):
-        return RewardAttribution(sum(input_values), None, None, None, DataCompleteness.PARTIAL, False)
+    if principal > input_total or principal > MAX_ATOMIC:
+        return RewardAttribution(input_total, None, None, None, DataCompleteness.PARTIAL, False)
     reward = total_wallet - principal
-    if reward < 0:
-        return RewardAttribution(sum(input_values), None, None, None, DataCompleteness.PARTIAL, False)
+    if reward < 0 or reward > MAX_ATOMIC:
+        return RewardAttribution(input_total, None, None, None, DataCompleteness.PARTIAL, False)
     other = sum((_atomic_field(item) or 0) for item in monetary_outputs
                 if item not in wallet_outputs and _atomic_field(item) is not None)
-    return RewardAttribution(sum(input_values), principal, reward, other, DataCompleteness.COMPLETE, True)
+    return RewardAttribution(input_total, principal, reward, other, DataCompleteness.COMPLETE, True)
 
 
 @dataclass(frozen=True)

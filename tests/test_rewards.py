@@ -7,7 +7,7 @@ from ghostnode.intelligence.rewards import (DataCompleteness, RewardStatus, iden
 def test_attribute_reward_separates_principal_and_reward():
     from ghostnode.intelligence.rewards import attribute_reward
     result = attribute_reward(
-        [{"prev_txid": "prev", "prev_vout": 0, "value": "10.0"}],
+        [{"prev_txid": "prev", "prev_vout": 0, "value": "10.0", "owner_verified": True}],
         [{"vout": 0, "value": "10.0", "output_class": "principal", "owner_verified": True},
          {"vout": 1, "value": "0.5", "output_class": "wallet_reward", "owner_verified": True}],
     )
@@ -20,8 +20,9 @@ def test_attribute_reward_separates_principal_and_reward():
 def test_attribute_reward_supports_combined_coinstake_principal_output():
     from ghostnode.intelligence.rewards import attribute_reward
     result = attribute_reward(
-        [{"prev_txid": "prev", "prev_vout": 0, "value_atomic": 100000000000}],
-        [{"vout": 1, "value_atomic": 100318839195, "principal_value_atomic": 100000000000,
+        [{"prev_txid": "prev", "prev_vout": 0, "value_atomic": 100000000000,
+          "owner_verified": True}],
+        [{"vout": 0, "value_atomic": 100318839195, "principal_value_atomic": 100000000000,
           "output_class": "principal", "owner_verified": True}],
     )
     assert result.principal_return_atomic == 100000000000
@@ -32,7 +33,8 @@ def test_attribute_reward_supports_combined_coinstake_principal_output():
 def test_non_monetary_data_output_does_not_block_complete_attribution():
     from ghostnode.intelligence.rewards import attribute_reward
     result = attribute_reward(
-        [{"prev_txid": "prev", "prev_vout": 0, "value_atomic": 100000000000}],
+        [{"prev_txid": "prev", "prev_vout": 0, "value_atomic": 100000000000,
+          "owner_verified": True}],
         [{"vout": 0, "value_atomic": None, "output_class": "data", "owner_verified": False},
          {"vout": 1, "value_atomic": 100318839195, "principal_value_atomic": 100000000000,
           "output_class": "principal", "owner_verified": True}],
@@ -45,7 +47,8 @@ def test_non_monetary_data_output_does_not_block_complete_attribution():
 def test_unknown_monetary_output_still_blocks_complete_attribution():
     from ghostnode.intelligence.rewards import attribute_reward
     result = attribute_reward(
-        [{"prev_txid": "prev", "prev_vout": 0, "value_atomic": 100000000000}],
+        [{"prev_txid": "prev", "prev_vout": 0, "value_atomic": 100000000000,
+          "owner_verified": True}],
         [{"vout": 0, "value_atomic": 100318839195, "output_class": "unknown", "owner_verified": False}],
     )
     assert result.wallet_reward_atomic is None
@@ -59,6 +62,37 @@ def test_attribute_reward_is_partial_without_prevout_or_ownership():
     unknown_owner = attribute_reward([{"value": 10}], [{"value": 10, "output_class": "principal"}])
     assert unknown_owner.wallet_reward_atomic is None
     assert unknown_owner.completeness == DataCompleteness.PARTIAL
+
+
+def test_attribute_reward_requires_confirmed_ownership_for_every_input():
+    from ghostnode.intelligence.rewards import attribute_reward
+    result = attribute_reward(
+        [{"prev_txid": "prev", "prev_vout": 0, "value_atomic": 100,
+          "owner_verified": False}],
+        [{"vout": 0, "value_atomic": 110, "output_class": "principal",
+          "principal_value_atomic": 100, "owner_verified": True}],
+    )
+    assert result.wallet_reward_atomic is None
+    assert result.completeness is DataCompleteness.PARTIAL
+
+
+def test_attribute_reward_rejects_unclassified_or_monetary_data_outputs():
+    from ghostnode.intelligence.rewards import attribute_reward
+    inputs = [{"prev_txid": "prev", "prev_vout": 0, "value_atomic": 100,
+               "owner_verified": True}]
+    for outputs in (
+        [{"vout": 0, "value_atomic": None, "output_class": "unknown",
+          "owner_verified": False},
+         {"vout": 1, "value_atomic": 110, "output_class": "principal",
+          "principal_value_atomic": 100, "owner_verified": True}],
+        [{"vout": 0, "value_atomic": 0, "output_class": "data",
+          "owner_verified": False},
+         {"vout": 1, "value_atomic": 110, "output_class": "principal",
+          "principal_value_atomic": 100, "owner_verified": True}],
+    ):
+        result = attribute_reward(inputs, outputs)
+        assert result.wallet_reward_atomic is None
+        assert result.completeness is DataCompleteness.PARTIAL
 
 
 def block(**extra):
@@ -269,7 +303,7 @@ def test_v2_partial_attribution_is_not_confirmed_income(tmp_path):
 def test_unknown_class_never_becomes_reward_even_with_wallet_proof():
     from ghostnode.intelligence.rewards import attribute_reward
     result = attribute_reward(
-        [{"prev_txid": "p", "prev_vout": 0, "value": "10"}],
+        [{"prev_txid": "p", "prev_vout": 0, "value": "10", "owner_verified": True}],
         [{"vout": 0, "value": "0.5", "output_class": "unknown", "owner_verified": True}],
     )
     assert result.wallet_reward_atomic is None
@@ -279,12 +313,51 @@ def test_unknown_class_never_becomes_reward_even_with_wallet_proof():
 def test_duplicate_prevout_cannot_inflate_attribution():
     from ghostnode.intelligence.rewards import attribute_reward
     result = attribute_reward(
-        [{"prev_txid": "p", "prev_vout": 0, "value": "10"},
-         {"prev_txid": "p", "prev_vout": 0, "value": "10"}],
+        [{"prev_txid": "p", "prev_vout": 0, "value": "10", "owner_verified": True},
+         {"prev_txid": "p", "prev_vout": 0, "value": "10", "owner_verified": True}],
         [{"vout": 0, "value": "1", "output_class": "wallet_reward", "owner_verified": True}],
     )
     assert result.wallet_reward_atomic is None
     assert result.completeness is DataCompleteness.PARTIAL
+
+
+def test_three_input_reward_persistence_is_exact_and_idempotent(tmp_path):
+    db = IntelligenceDB(tmp_path / "multi-input.sqlite3")
+    event_block = block(
+        blockhash="multi-block", height=1682432, coinstake="multi-tx",
+        stakereward=None, blockreward=None, treasuryreward=None, gvrreward=None,
+        reward_inputs=[
+            {"prev_txid": "a" * 64, "prev_vout": 0, "value_atomic": 99_100_000_000,
+             "owner_verified": True, "source_rpc": "gettxout"},
+            {"prev_txid": "b" * 64, "prev_vout": 1, "value_atomic": 800_000_000,
+             "owner_verified": True, "source_rpc": "gettxout"},
+            {"prev_txid": "c" * 64, "prev_vout": 2, "value_atomic": 100_000_000,
+             "owner_verified": True, "source_rpc": "gettxout"},
+        ],
+        reward_outputs=[
+            {"vout": 0, "value_atomic": None, "output_class": "data",
+             "owner_verified": False, "source_rpc": "getblock"},
+            {"vout": 1, "value_atomic": 100_318_780_000,
+             "principal_value_atomic": 100_000_000_000,
+             "output_class": "principal", "owner_verified": True,
+             "source_rpc": "getaddressinfo.ismine"},
+        ],
+    )
+    wallet_entry = entry(txid="multi-tx", blockhash="multi-block", vout=1,
+                         reward="3.1878", amount="3.1878", confirmations=101)
+
+    assert track_reward(db, event_block, [wallet_entry], maturity_depth=100) is RewardStatus.MATURED
+    assert track_reward(db, event_block, [wallet_entry], maturity_depth=100) is RewardStatus.MATURED
+    reward = db.connection.execute(
+        "SELECT wallet_reward_atomic,status,data_completeness FROM staking_rewards"
+    ).fetchone()
+    assert tuple(reward) == (318_780_000, "MATURED", "COMPLETE")
+    assert financial_summary(db)["confirmed"] == 318_780_000
+    assert db.connection.execute("SELECT count(*) FROM staking_events").fetchone()[0] == 1
+    assert db.connection.execute("SELECT count(*) FROM staking_rewards").fetchone()[0] == 1
+    assert db.connection.execute("SELECT count(*) FROM reward_inputs").fetchone()[0] == 3
+    assert db.connection.execute("SELECT count(*) FROM reward_outputs").fetchone()[0] == 2
+    assert db.connection.execute("SELECT count(*) FROM reward_evidence").fetchone()[0] == 1
 
 
 def test_financial_summary_requires_complete_positive_matured_reward(tmp_path):

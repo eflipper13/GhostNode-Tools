@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Extend conservative Ghost PoS coinstake attribution to multiple inputs by
+  summing unique, verified, wallet-owned prevouts in integer atomic units.
+- Keep attribution incomplete when input/output evidence is missing or
+  ambiguous; automatic principal classification still requires one monetary
+  output. Existing `UNVERIFIED` records require separately approved,
+  single-block reconciliation and are not automatically rescanned.
+
 ## 0.3.2
 
 - Corrected Ghost-specific PoS block detection and exact atomic-unit reward

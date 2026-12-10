@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from ghostnode.intelligence.reward_adapter import EvidenceStatus, OwnershipStatus, normalize_reward_transaction
 from ghostnode.intelligence.rewards import DataCompleteness
 
@@ -340,3 +342,144 @@ def test_distinct_verified_block_context_hashes_do_not_share_prevout_cache():
     assert [method for method, _ in calls].count("getrawtransaction") == 2
     assert first.inputs[0].value_atomic == 1_000_000_000
     assert second.inputs[0].value_atomic == 2_000_000_000
+
+
+def _three_input_pos_block(output_values=(1003.1878,)):
+    prevouts = [("a" * 64, 0), ("b" * 64, 1), ("c" * 64, 2)]
+    outputs = [
+        {"n": 0, "value": None, "type": "data",
+         "treasury_fund_cfwd": "fixture", "gvr_fund_cfwd": "fixture",
+         "scriptPubKey": {"asm": "OP_RETURN"}},
+    ]
+    outputs.extend(
+        {"n": index, "value": value, "scriptPubKey": {
+            "asm": "OP_ISCOINSTAKE", "addresses": ["wallet-address"]}}
+        for index, value in enumerate(output_values, start=1)
+    )
+    block = {"hash": "e" * 64, "height": 1682432, "tx": [{
+        "txid": "d" * 64,
+        "vin": [{"txid": txid, "vout": vout} for txid, vout in prevouts],
+        "vout": outputs,
+    }]}
+    return block, prevouts
+
+
+def test_three_input_ghost_coinstake_attributes_exact_reward():
+    block, prevouts = _three_input_pos_block()
+    input_values = dict(zip(prevouts, (991.0, 8.0, 1.0)))
+    calls = []
+
+    def rpc(method, args):
+        calls.append((method, args))
+        if method == "gettxout":
+            value = input_values.get((args[0], args[1]))
+            return ({"value": value, "scriptPubKey": {"addresses": ["wallet-address"]}}
+                    if value is not None else None), None
+        if method == "getaddressinfo":
+            return {"ismine": True}, None
+        raise AssertionError(method)
+
+    result = normalize_reward_transaction(block, rpc)
+
+    assert result.status is EvidenceStatus.VERIFIED
+    assert len(result.inputs) == 3
+    assert all(item.ownership_status is OwnershipStatus.CONFIRMED for item in result.inputs)
+    assert result.attribution.input_value_atomic == 100_000_000_000
+    assert result.outputs[0].output_class == "data"
+    assert result.outputs[0].value_atomic is None
+    assert result.outputs[1].output_class == "principal"
+    assert result.outputs[1].principal_value_atomic == 100_000_000_000
+    assert result.attribution.principal_return_atomic == 100_000_000_000
+    assert result.attribution.wallet_reward_atomic == 318_780_000
+    assert result.attribution.completeness is DataCompleteness.COMPLETE
+    assert [method for method, _ in calls].count("gettxout") == 3
+
+
+@pytest.mark.parametrize("input_value,owned", [(None, True), (991.0, False)])
+def test_multi_input_missing_value_or_unknown_owner_fails_closed(input_value, owned):
+    block, prevouts = _three_input_pos_block()
+    input_values = dict(zip(prevouts, (991.0, 8.0, 1.0)))
+    input_values[prevouts[0]] = input_value
+
+    def rpc(method, args):
+        if method == "gettxout":
+            value = input_values.get((args[0], args[1]))
+            if value is None:
+                return None, None
+            return {"value": value, "scriptPubKey": {"addresses": ["wallet-address"]}}, None
+        if method == "getaddressinfo":
+            return {"ismine": owned}, None
+        raise AssertionError(method)
+
+    context = {txid: PREV_BLOCK for txid, _ in prevouts}
+    result = normalize_reward_transaction(block, rpc, context)
+
+    assert result.status is EvidenceStatus.PARTIAL
+    assert result.attribution.wallet_reward_atomic is None
+    assert result.attribution.completeness is DataCompleteness.PARTIAL
+
+
+def test_multi_input_duplicate_reference_cannot_inflate_principal():
+    block, prevouts = _three_input_pos_block()
+    block["tx"][0]["vin"][2] = dict(block["tx"][0]["vin"][1])
+
+    def rpc(method, args):
+        if method == "gettxout":
+            return {"value": 8.0, "scriptPubKey": {"addresses": ["wallet-address"]}}, None
+        if method == "getaddressinfo":
+            return {"ismine": True}, None
+        raise AssertionError(method)
+
+    result = normalize_reward_transaction(block, rpc)
+    assert result.status is EvidenceStatus.PARTIAL
+    assert result.attribution.wallet_reward_atomic is None
+
+
+def test_multiple_monetary_outputs_remain_ambiguous():
+    block, _ = _three_input_pos_block(("1000.5", "2.6878"))
+
+    def rpc(method, args):
+        if method == "gettxout":
+            value = {"a" * 64: 991.0, "b" * 64: 8.0, "c" * 64: 1.0}[args[0]]
+            return {"value": value, "scriptPubKey": {"addresses": ["wallet-address"]}}, None
+        if method == "getaddressinfo":
+            return {"ismine": True}, None
+        raise AssertionError(method)
+
+    result = normalize_reward_transaction(block, rpc)
+    assert result.status is EvidenceStatus.PARTIAL
+    assert all(output.output_class == "unknown" for output in result.outputs[1:])
+    assert result.attribution.wallet_reward_atomic is None
+
+
+@pytest.mark.parametrize("output_value", ["-1", "not-an-amount", "92233720368.54775808", None])
+def test_invalid_or_missing_monetary_output_never_becomes_complete(output_value):
+    block, _ = _three_input_pos_block((output_value,))
+
+    def rpc(method, args):
+        if method == "gettxout":
+            return {"value": {"a" * 64: 991.0, "b" * 64: 8.0, "c" * 64: 1.0}[args[0]],
+                    "scriptPubKey": {"addresses": ["wallet-address"]}}, None
+        if method == "getaddressinfo":
+            return {"ismine": True}, None
+        raise AssertionError(method)
+
+    result = normalize_reward_transaction(block, rpc)
+    assert result.status is EvidenceStatus.PARTIAL
+    assert result.attribution.wallet_reward_atomic is None
+
+
+def test_output_below_summed_principal_is_not_inferred_as_reward():
+    block, _ = _three_input_pos_block(("999.99999999",))
+
+    def rpc(method, args):
+        if method == "gettxout":
+            return {"value": {"a" * 64: 991.0, "b" * 64: 8.0, "c" * 64: 1.0}[args[0]],
+                    "scriptPubKey": {"addresses": ["wallet-address"]}}, None
+        if method == "getaddressinfo":
+            return {"ismine": True}, None
+        raise AssertionError(method)
+
+    result = normalize_reward_transaction(block, rpc)
+    assert result.status is EvidenceStatus.PARTIAL
+    assert result.attribution.wallet_reward_atomic is None
