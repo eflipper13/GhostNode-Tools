@@ -16,7 +16,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/home/%i/ghostnode-tools/data
+ReadWritePaths=/home/%i/.local/share/ghostnode-tools
 UMask=0077
 
 [Install]
