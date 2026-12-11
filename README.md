@@ -83,10 +83,21 @@ Install dependencies in a local virtual environment only:
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install --require-hashes -r requirements.lock
+env -u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL \
+  PIP_CONFIG_FILE=/dev/null \
+  python -m pip install --no-cache-dir \
+  --index-url https://pypi.org/simple \
+  --require-hashes -r requirements.lock
 python -m pip install --no-build-isolation --no-deps -e .
 ./bin/ghostnode web --host 127.0.0.1 --port 44678
 ```
+
+On Raspberry Pi, pip may be configured with piwheels as an additional
+package index. `--index-url` alone does not remove that extra index. The
+command above disables inherited pip configuration and index environment
+variables for this invocation, selects PyPI explicitly, and keeps SHA256
+verification enabled. Do not copy unknown wheel hashes into the lock file
+or bypass `--require-hashes`.
 
 The dashboard is read-only and defaults to `127.0.0.1:44678`. It can optionally
 bind exactly one explicitly assigned private LAN IPv4 address in addition to
