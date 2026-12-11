@@ -3,13 +3,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
 from decimal import Decimal
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import quote
 
 from ghostnode.intelligence.collectors import (
     MAX_TRANSACTION_PAGES, TRANSACTION_PAGE_SIZE, _get_block, is_pos_transaction,
 )
-from ghostnode.intelligence.db import IntelligenceDB, utc_now
+from ghostnode.intelligence.db import SCHEMA_VERSION, IntelligenceDB, utc_now
 from ghostnode.intelligence.lock import CollectorLock
 from ghostnode.intelligence.reward_adapter import normalize_reward_transaction
 from ghostnode.intelligence.rewards import (
@@ -19,6 +23,8 @@ from ghostnode.intelligence.rewards import (
 from ghostnode.intelligence.wallet_history import build_verified_history_index
 
 RPC = Callable[[str, list[Any] | None], tuple[Any, str | None]]
+FULL_HISTORY_REFRESH = timedelta(hours=24)
+HEAD_FINGERPRINT_SIZE = 100
 
 
 def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain",
@@ -44,24 +50,32 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
             return None, "RPC_BUDGET_EXHAUSTED"
         calls += 1
         return rpc(method, args)
-    path = str(db_path)
-    with IntelligenceDB(path) as db:
-        row = db.connection.execute(
-            "SELECT * FROM wallet_history_scan WHERE network=? AND wallet_name=?",
-            (network, wallet_name),
-        ).fetchone()
-        skip = int(row["next_skip"]) if row else 0
-        old_head = row["head_fingerprint"] if row else None
-        prior_pages = int(row["pages_scanned"]) if row else 0
-        unresolved_count = int(row["unresolved_count"]) if row else 0
-        if row and not skip and row["status"] == "PARTIAL":
-            unresolved_count = 0
-    head, error = bounded_rpc("listtransactions", ["*", TRANSACTION_PAGE_SIZE, 0])
-    if error or not isinstance(head, list):
+    path = str(Path(db_path).expanduser())
+    row = _read_checkpoint(path, network, wallet_name, lock_path)
+    skip = int(row["next_skip"]) if row else 0
+    old_head = row["head_fingerprint"] if row else None
+    prior_pages = int(row["pages_scanned"]) if row else 0
+    unresolved_count = int(row["unresolved_count"]) if row else 0
+    if row and not skip and row["status"] == "PARTIAL":
+        unresolved_count = 0
+    head_probe, error = bounded_rpc("listtransactions", ["*", HEAD_FINGERPRINT_SIZE, 0])
+    if error or not isinstance(head_probe, list):
         _save_checkpoint(path, network, wallet_name, skip, "UNAVAILABLE", prior_pages,
                          old_head, unresolved_count, lock_path)
         return {"status": "UNAVAILABLE", "pages": 0}
-    fingerprint = _fingerprint(head)
+    fingerprint = _fingerprint(head_probe)
+    if row and row["status"] == "COMPLETE":
+        try:
+            last_complete = datetime.fromisoformat(row["updated_at"])
+            stale = datetime.now(timezone.utc) - last_complete.astimezone(timezone.utc) >= FULL_HISTORY_REFRESH
+        except (TypeError, ValueError):
+            stale = True
+        if fingerprint == old_head and not stale:
+            return {"status": "COMPLETE", "pages": 0, "processed": 0,
+                    "rpc_calls": calls, "unchanged": True}
+        skip = 0
+        prior_pages = 0
+        unresolved_count = 0
     if skip and old_head and fingerprint != old_head:
         skip = 0
         prior_pages = 0
@@ -69,10 +83,18 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
     if skip >= MAX_TRANSACTION_PAGES * TRANSACTION_PAGE_SIZE:
         return {"status": "PARTIAL", "pages": 0, "processed": 0,
                 "rpc_calls": calls, "limit_reached": True}
+    head_page = None
+    if skip == 0:
+        head_page, error = bounded_rpc("listtransactions", ["*", TRANSACTION_PAGE_SIZE, 0])
+        if error or not isinstance(head_page, list):
+            state = "PARTIAL" if error == "RPC_BUDGET_EXHAUSTED" else "UNAVAILABLE"
+            _save_checkpoint(path, network, wallet_name, skip, state, prior_pages,
+                             fingerprint, unresolved_count, lock_path)
+            return {"status": state, "pages": 0, "processed": 0, "rpc_calls": calls}
     pages = 0
     processed = 0
     while pages < page_budget:
-        entries = head if skip == 0 else None
+        entries = head_page if skip == 0 else None
         if entries is None:
             entries, error = bounded_rpc("listtransactions", ["*", TRANSACTION_PAGE_SIZE, skip])
         if error or not isinstance(entries, list):
@@ -109,6 +131,7 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
                 elif hash_error:
                     page_unresolved += 1
                 continue
+            blockhash_cache[height] = canonical_hash
             block = _get_block(bounded_rpc, height)
             if exhausted:
                 break
@@ -120,7 +143,13 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
             if not is_pos_transaction(coinstake) or not isinstance(coinstake, dict) or coinstake.get("txid") != txid:
                 _mark_orphaned(path, network, wallet_name, txid, lock_path)
                 continue
-            index = build_verified_history_index(entries, bounded_rpc, blockhash_cache)
+            input_txids = {item.get("txid") for item in coinstake.get("vin", [])
+                           if isinstance(item, dict) and isinstance(item.get("txid"), str)}
+            context_entries = [item for item in entries if isinstance(item, dict)
+                               and item.get("txid") in input_txids]
+            context_entries.extend(_read_prevout_context(path, network, wallet_name, input_txids))
+            index = build_verified_history_index(context_entries, bounded_rpc, blockhash_cache)
+            index[txid] = canonical_hash
             matching_entries = [item for item in entries if isinstance(item, dict)
                                 and item.get("txid") == txid and item.get("blockhash") == claimed_hash
                                 and item.get("category") == "stake"]
@@ -165,7 +194,7 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
             processed += 1
         if exhausted:
             _save_checkpoint(path, network, wallet_name, skip, "PARTIAL", prior_pages + pages,
-                             fingerprint, unresolved_count, lock_path)
+                             fingerprint, unresolved_count, lock_path, entries)
             return {"status": "PARTIAL", "pages": pages, "processed": processed, "rpc_calls": calls}
         pages += 1
         unresolved_count += page_unresolved
@@ -173,7 +202,7 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
         status = "COMPLETE" if page_end and unresolved_count == 0 else "PARTIAL"
         _save_checkpoint(path, network, wallet_name, 0 if page_end else new_skip,
                          status, 0 if page_end and unresolved_count == 0 else prior_pages + pages,
-                         fingerprint, unresolved_count, lock_path)
+                         fingerprint, unresolved_count, lock_path, entries)
         if page_end:
             return {"status": status, "pages": pages, "processed": processed,
                     "rpc_calls": calls, "unresolved_candidates": unresolved_count}
@@ -183,21 +212,103 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
                              prior_pages + pages, fingerprint, unresolved_count, lock_path)
             return {"status": "PARTIAL", "pages": pages, "processed": processed,
                     "rpc_calls": calls, "limit_reached": True}
-        head = None
+        head_page = None
     return {"status": "PARTIAL", "pages": pages, "processed": processed, "rpc_calls": calls}
 
 
 def _fingerprint(entries: list[Any]) -> str:
-    payload = json.dumps([(item.get("txid"), item.get("vout"), item.get("blockhash"))
+    payload = json.dumps([(item.get("txid"), item.get("vout"), item.get("blockhash"),
+                           item.get("blockheight", item.get("height")),
+                           item.get("category"))
                           for item in entries if isinstance(item, dict)], separators=(",", ":"))
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
+def _readonly_connection(path: str) -> sqlite3.Connection:
+    uri_path = quote(str(Path(path).resolve()), safe="/")
+    connection = sqlite3.connect(f"file:{uri_path}?mode=ro", uri=True, timeout=10)
+    connection.row_factory = sqlite3.Row
+    return connection
+
+
+def _history_schema_ready(path: str) -> bool:
+    if not Path(path).exists():
+        return False
+    try:
+        connection = _readonly_connection(path)
+        try:
+            version = int(connection.execute("PRAGMA user_version").fetchone()[0])
+            tables = {row[0] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'")}
+            scan_columns = ({row[1] for row in connection.execute(
+                "PRAGMA table_info(wallet_history_scan)")} if "wallet_history_scan" in tables else set())
+            context_columns = ({row[1] for row in connection.execute(
+                "PRAGMA table_info(wallet_history_tx_context)")}
+                if "wallet_history_tx_context" in tables else set())
+        finally:
+            connection.close()
+        return (version >= SCHEMA_VERSION
+                and {"unresolved_count", "head_fingerprint", "updated_at"} <= scan_columns
+                and {"txid", "blockhash", "blockheight"} <= context_columns)
+    except sqlite3.Error:
+        return False
+
+
+def _read_checkpoint(path: str, network: str, wallet_name: str,
+                     lock_path: str | None) -> sqlite3.Row | None:
+    """Migrate under the shared writer lock, then read the cursor read-only."""
+    if not _history_schema_ready(path):
+        with CollectorLock(lock_path or path + ".lock", blocking=True):
+            if not _history_schema_ready(path):
+                with IntelligenceDB(path):
+                    pass
+    connection = _readonly_connection(path)
+    try:
+        return connection.execute(
+            "SELECT * FROM wallet_history_scan WHERE network=? AND wallet_name=?",
+            (network, wallet_name),
+        ).fetchone()
+    finally:
+        connection.close()
+
+
+def _read_prevout_context(path: str, network: str, wallet_name: str,
+                          txids: set[Any]) -> list[dict[str, Any]]:
+    if not txids:
+        return []
+    connection = _readonly_connection(path)
+    try:
+        result = []
+        for txid in txids:
+            rows = connection.execute(
+                "SELECT txid,blockhash,blockheight FROM wallet_history_tx_context "
+                "WHERE network=? AND wallet_name=? AND txid=?",
+                (network, wallet_name, txid),
+            ).fetchall()
+            result.extend(dict(row) for row in rows)
+        return result
+    finally:
+        connection.close()
+
+
 def _save_checkpoint(path: str, network: str, wallet_name: str, skip: int,
                      status: str, pages: int, fingerprint: str | None,
-                     unresolved_count: int, lock_path: str | None) -> None:
+                     unresolved_count: int, lock_path: str | None,
+                     entries: list[dict[str, Any]] | None = None) -> None:
     with CollectorLock(lock_path or path + ".lock", blocking=True):
         with IntelligenceDB(path) as db:
+            for entry in entries or []:
+                txid = entry.get("txid") if isinstance(entry, dict) else None
+                blockhash = entry.get("blockhash") if isinstance(entry, dict) else None
+                height = entry.get("blockheight", entry.get("height")) if isinstance(entry, dict) else None
+                if (isinstance(txid, str) and len(txid) == 64
+                        and isinstance(blockhash, str) and len(blockhash) == 64
+                        and isinstance(height, int) and not isinstance(height, bool) and height >= 0):
+                    db.connection.execute(
+                        "INSERT OR IGNORE INTO wallet_history_tx_context"
+                        "(network,wallet_name,txid,blockhash,blockheight) VALUES(?,?,?,?,?)",
+                        (network, wallet_name, txid, blockhash, height),
+                    )
             db.connection.execute(
                 "INSERT INTO wallet_history_scan(network,wallet_name,next_skip,status,pages_scanned,head_fingerprint,unresolved_count,updated_at) "
                 "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(network,wallet_name) DO UPDATE SET "

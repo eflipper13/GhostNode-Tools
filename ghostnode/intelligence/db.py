@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 
 SCHEMA = """
@@ -84,6 +84,13 @@ CREATE TABLE IF NOT EXISTS wallet_history_scan (
  head_fingerprint TEXT, unresolved_count INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL,
  PRIMARY KEY(network, wallet_name)
 );
+CREATE TABLE IF NOT EXISTS wallet_history_tx_context (
+ network TEXT NOT NULL, wallet_name TEXT NOT NULL, txid TEXT NOT NULL,
+ blockhash TEXT NOT NULL, blockheight INTEGER NOT NULL,
+ PRIMARY KEY(network, wallet_name, txid, blockhash)
+);
+CREATE INDEX IF NOT EXISTS idx_wallet_history_context_txid
+ ON wallet_history_tx_context(network, wallet_name, txid);
 CREATE INDEX IF NOT EXISTS idx_snapshots_time ON staking_snapshots(captured_at);
 CREATE INDEX IF NOT EXISTS idx_blocks_height ON chain_blocks(network, height);
 CREATE INDEX IF NOT EXISTS idx_blocks_hash ON chain_blocks(network, hash);
@@ -207,6 +214,11 @@ class IntelligenceDB:
             history_columns = {row[1] for row in self.connection.execute("PRAGMA table_info(wallet_history_scan)")}
             if "unresolved_count" not in history_columns:
                 self.connection.execute("ALTER TABLE wallet_history_scan ADD COLUMN unresolved_count INTEGER NOT NULL DEFAULT 0")
+            self.connection.execute("""CREATE TABLE IF NOT EXISTS wallet_history_tx_context (
+                network TEXT NOT NULL, wallet_name TEXT NOT NULL, txid TEXT NOT NULL,
+                blockhash TEXT NOT NULL, blockheight INTEGER NOT NULL,
+                PRIMARY KEY(network, wallet_name, txid, blockhash))""")
+            self.connection.execute("CREATE INDEX IF NOT EXISTS idx_wallet_history_context_txid ON wallet_history_tx_context(network,wallet_name,txid)")
             self.connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
             self.connection.commit()
         except Exception:

@@ -112,13 +112,19 @@ backups and Donations extensions remain outside the public source tree.
 
 Historical recovery reads paged `listtransactions` wallet entries marked
 `stake` and verifies candidates against the active block hash and coinstake
-TXID. It stores a separate `wallet_history_scan` checkpoint, limits each cycle
-to a fixed RPC budget, and reports `COMPLETE`, `PARTIAL`, or `UNAVAILABLE`.
-Page-window changes restart the offset scan from the newest page; a page limit
-or RPC failure never reports completion. Historical rewards enter confirmed
-income only when prevout and wallet-output evidence provide complete
-principal/reward attribution and the reward has matured. `amount` alone is
-never treated as income. Orphaned candidates are excluded. The history worker
-uses the SQLite writer lock only while committing rewards and checkpoints; it
-does not take the long-lived instance lock or change `chain_state`, so block
-scanning and staking snapshots keep their independent schedules.
+TXID. `COMPLETE` means the collector enumerated the history currently available
+through the wallet RPC; it does not mean Ghost Core rescanned the wallet from
+chain genesis. It stores a separate `wallet_history_scan` checkpoint and
+minimal TXID/blockhash/height context for spent prevouts in private SQLite.
+Each cycle has a fixed RPC budget. An unchanged completed history uses one
+bounded head-page RPC and performs no SQLite writes. A full history validation
+is repeated every 24 hours to detect older reorgs. Page-window changes restart
+the offset scan, and the 20,000-entry cap or RPC/evidence failure never reports
+completion. Historical rewards enter confirmed income only when prevout and
+wallet-output evidence provide complete principal/reward attribution and the
+reward has matured. `amount` alone is never treated as income. Orphaned
+candidates are excluded from income and can downgrade a previously recovered
+reward. Checkpoint reads are read-only; any schema initialization or migration
+runs under the shared SQLite writer lock. The history worker does not take the
+long-lived instance lock or change `chain_state`, so block scanning and staking
+snapshots keep their independent schedules.

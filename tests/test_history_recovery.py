@@ -2,7 +2,10 @@ from ghostnode.intelligence.db import IntelligenceDB
 from ghostnode.intelligence.history_recovery import recover_wallet_history
 from ghostnode.intelligence.lock import CollectorLock
 import json
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import threading
 
 
 def test_empty_wallet_history_completes_without_touching_baseline_or_snapshots(tmp_path):
@@ -25,6 +28,111 @@ def test_empty_wallet_history_completes_without_touching_baseline_or_snapshots(t
         assert tuple(checkpoint) == ("COMPLETE", 0)
 
 
+def test_completed_history_uses_one_read_only_rpc_and_no_database_writes(tmp_path, monkeypatch):
+    import ghostnode.intelligence.history_recovery as recovery
+
+    path = tmp_path / "history.sqlite3"
+    calls = []
+    saves = []
+    head = [{"txid": "a" * 64, "vout": 0, "blockhash": "b" * 64,
+             "blockheight": 1, "category": "receive", "confirmations": 1}]
+
+    def rpc(method, args):
+        calls.append((method, args))
+        if method == "listtransactions":
+            head[0]["confirmations"] += 1
+            return head, None
+        raise AssertionError(method)
+
+    first = recovery.recover_wallet_history(str(path), rpc)
+    assert first["status"] == "COMPLETE"
+    db_mtime = path.stat().st_mtime_ns
+    original_save = recovery._save_checkpoint
+    monkeypatch.setattr(recovery, "_save_checkpoint", lambda *args, **kwargs: saves.append(args))
+
+    results = [recovery.recover_wallet_history(str(path), rpc) for _ in range(3)]
+
+    assert all(result["unchanged"] and result["rpc_calls"] == 1 for result in results)
+    assert len(calls) == 5
+    assert all(method == "listtransactions" for method, _args in calls)
+    assert [args[1] for _method, args in calls] == [100, 1000, 100, 100, 100]
+    assert saves == []
+    assert path.stat().st_mtime_ns == db_mtime
+    monkeypatch.setattr(recovery, "_save_checkpoint", original_save)
+
+
+def test_periodic_full_validation_still_detects_old_reorgs(tmp_path):
+    fixture = json.loads((Path(__file__).parent / "fixtures/ghost_pos_block_1665404.json").read_text())
+    prev_txid = fixture["tx"][0]["vin"][0]["txid"]
+    stake = {"txid": fixture["tx"][0]["txid"], "blockhash": fixture["hash"],
+             "category": "stake", "amount": "1003.18839195", "vout": 1,
+             "confirmations": 1000, "blockheight": fixture["height"]}
+    funding = {"txid": prev_txid, "blockhash": "a" * 64, "category": "receive",
+               "amount": "1000", "vout": 0, "confirmations": 1000, "blockheight": 10}
+    canonical = {10: "a" * 64, fixture["height"]: fixture["hash"]}
+
+    def rpc(method, args):
+        if method == "listtransactions":
+            return [stake, funding], None
+        if method == "getblockhash":
+            return canonical[args[0]], None
+        if method == "getblock":
+            return fixture, None
+        if method == "gettxout":
+            return None, None
+        if method == "getrawtransaction":
+            return ({"txid": prev_txid, "blockhash": "a" * 64,
+                     "vout": [{"value": 1000, "scriptPubKey": {"addresses": ["mine"]}}]}, None)
+        if method == "getaddressinfo":
+            return {"ismine": True}, None
+        raise AssertionError(method)
+
+    path = tmp_path / "history.sqlite3"
+    assert recover_wallet_history(str(path), rpc)["status"] == "COMPLETE"
+    with IntelligenceDB(path) as db:
+        old = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()
+        db.connection.execute("UPDATE wallet_history_scan SET updated_at=?", (old,))
+        db.connection.commit()
+    canonical[fixture["height"]] = "f" * 64
+
+    result = recover_wallet_history(str(path), rpc)
+
+    assert result["status"] == "COMPLETE"
+    with IntelligenceDB(path) as db:
+        assert db.connection.execute("SELECT status FROM staking_rewards").fetchone()[0] == "ORPHANED"
+
+
+def test_concurrent_v6_initialization_migrates_under_writer_lock_and_preserves_state(tmp_path):
+    path = tmp_path / "v6.sqlite3"
+    with IntelligenceDB(path) as db:
+        db.connection.execute(
+            "INSERT INTO chain_state(network,tip_height,tip_hash,last_scanned_height,updated_at) "
+            "VALUES('main',42,'baseline-hash',42,'before-migration')"
+        )
+        db.connection.execute("DROP TABLE wallet_history_tx_context")
+        db.connection.execute("DROP TABLE wallet_history_scan")
+        db.connection.execute("PRAGMA user_version=6")
+        db.connection.commit()
+
+    barrier = threading.Barrier(2)
+
+    def rpc(method, args):
+        assert method == "listtransactions"
+        barrier.wait(timeout=5)
+        return [], None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(recover_wallet_history, str(path), rpc) for _ in range(2)]
+        results = [future.result(timeout=10) for future in futures]
+
+    assert [result["status"] for result in results] == ["COMPLETE", "COMPLETE"]
+    with IntelligenceDB(path) as db:
+        assert db.connection.execute("PRAGMA user_version").fetchone()[0] == 9
+        state = db.state("main")
+        assert (state["tip_height"], state["tip_hash"], state["last_scanned_height"]) == (42, "baseline-hash", 42)
+        assert db.connection.execute("SELECT count(*) FROM wallet_history_scan").fetchone()[0] == 1
+
+
 def test_page_budget_resumes_after_restart_and_marks_completion_only_on_short_page(tmp_path):
     path = tmp_path / "history.sqlite3"
     first_page = [{"txid": f"{index:064x}", "vout": 0, "blockhash": "a" * 64}
@@ -32,7 +140,7 @@ def test_page_budget_resumes_after_restart_and_marks_completion_only_on_short_pa
 
     def rpc(method, args):
         assert method == "listtransactions"
-        return (first_page if args[2] == 0 else [], None)
+        return (first_page[:args[1]] if args[2] == 0 else [], None)
 
     result = recover_wallet_history(str(path), rpc, page_budget=1)
     assert result["status"] == "PARTIAL"
@@ -155,6 +263,60 @@ def test_multiple_verified_historical_rewards_are_recovered_once_each(tmp_path):
     with IntelligenceDB(tmp_path / "history.sqlite3") as db:
         assert db.connection.execute("SELECT count(*) FROM staking_rewards").fetchone()[0] == 2
         assert db.connection.execute("SELECT count(*) FROM staking_rewards WHERE wallet_reward_atomic=318839195 AND status='MATURED'").fetchone()[0] == 2
+
+
+def test_stake_prevout_context_is_reused_across_wallet_history_pages_without_txindex(tmp_path):
+    fixture = json.loads((Path(__file__).parent / "fixtures/ghost_pos_block_1665404.json").read_text())
+    prev_txid = fixture["tx"][0]["vin"][0]["txid"]
+    stake = {"txid": fixture["tx"][0]["txid"], "blockhash": fixture["hash"],
+             "category": "stake", "amount": "1003.18839195", "vout": 1,
+             "confirmations": 1000, "blockheight": fixture["height"]}
+    page_zero = [stake] + [
+        {"txid": f"{index + 1000:064x}", "blockhash": "c" * 64,
+         "category": "receive", "vout": 0, "blockheight": 20}
+        for index in range(999)
+    ]
+    funding = {"txid": prev_txid, "blockhash": "a" * 64, "category": "receive",
+               "amount": "1000", "vout": 0, "confirmations": 1000, "blockheight": 10}
+    calls = []
+
+    def rpc(method, args):
+        calls.append((method, args))
+        if method == "listtransactions":
+            return (page_zero[:args[1]] if args[2] == 0 else [funding]), None
+        if method == "getblockhash":
+            return ("a" * 64 if args == [10] else fixture["hash"]), None
+        if method == "getblock":
+            return fixture, None
+        if method == "gettxout":
+            return None, None
+        if method == "getrawtransaction":
+            assert args == [prev_txid, 1, "a" * 64]
+            return ({"txid": prev_txid, "blockhash": "a" * 64,
+                     "vout": [{"value": 1000, "scriptPubKey": {"addresses": ["mine"]}}]}, None)
+        if method == "getaddressinfo":
+            return {"ismine": True}, None
+        raise AssertionError(method)
+
+    path = tmp_path / "history.sqlite3"
+    first = recover_wallet_history(str(path), rpc, page_budget=2)
+    second = recover_wallet_history(str(path), rpc, page_budget=2)
+
+    assert first["status"] == "PARTIAL"
+    assert second["status"] == "COMPLETE"
+    assert any(method == "getrawtransaction" and len(args) == 3 for method, args in calls)
+    with IntelligenceDB(path) as db:
+        row = db.connection.execute(
+            "SELECT wallet_reward_atomic,status,data_completeness FROM staking_rewards"
+        ).fetchone()
+        assert tuple(row) == (318839195, "MATURED", "COMPLETE")
+        assert db.connection.execute("SELECT count(*) FROM staking_events").fetchone()[0] == 1
+
+    call_count = len(calls)
+    third = recover_wallet_history(str(path), rpc, page_budget=2)
+    assert third == {"status": "COMPLETE", "pages": 0, "processed": 0,
+                     "rpc_calls": 1, "unchanged": True}
+    assert len(calls) == call_count + 1
 
 
 def test_verified_historical_reward_remains_immature_below_101_confirmations(tmp_path):
@@ -290,7 +452,7 @@ def test_rpc_budget_exhaustion_preserves_page_cursor_and_never_completes(tmp_pat
 
     assert result["status"] == "PARTIAL"
     assert result["rpc_calls"] == 2
-    assert calls == ["listtransactions", "getblockhash"]
+    assert calls == ["listtransactions", "listtransactions"]
     with IntelligenceDB(tmp_path / "history.sqlite3") as db:
         checkpoint = db.connection.execute("SELECT status,next_skip FROM wallet_history_scan").fetchone()
         assert tuple(checkpoint) == ("PARTIAL", 0)
@@ -302,7 +464,7 @@ def test_history_page_limit_never_reports_complete(tmp_path):
 
     def rpc(method, args):
         assert method == "listtransactions"
-        return page, None
+        return page[:args[1]], None
 
     result = recover_wallet_history(str(tmp_path / "history.sqlite3"), rpc, page_budget=20)
     assert result["status"] == "PARTIAL"

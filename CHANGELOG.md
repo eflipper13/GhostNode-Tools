@@ -4,6 +4,10 @@
 
 - Added bounded, resumable historical wallet staking recovery with an
   independent SQLite checkpoint and strict principal/reward evidence rules.
+- Avoided replaying unchanged completed wallet history, retained periodic
+  reorg validation, and persisted verified cross-page prevout context.
+- Serialized historical schema initialization and migration with the shared
+  collector writer lock.
 - Kept historical recovery independent from block cursor state and snapshots.
 - Added offline coverage for empty history, pagination restart, RPC failures,
   and changing wallet-history page windows.

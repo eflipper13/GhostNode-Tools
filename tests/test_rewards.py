@@ -337,8 +337,8 @@ def test_schema_migration_adds_vout_and_history(tmp_path):
     db = IntelligenceDB(path)
     columns = {row[1] for row in db.connection.execute("PRAGMA table_info(staking_rewards)")}
     assert {"vout", "status", "data_completeness"} <= columns
-    assert db.connection.execute("PRAGMA user_version").fetchone()[0] == 8
-    assert (tmp_path / "old.sqlite3.pre-v8").exists()
+    assert db.connection.execute("PRAGMA user_version").fetchone()[0] == 9
+    assert (tmp_path / "old.sqlite3.pre-v9").exists()
 
 
 def test_interrupted_migration_rolls_back_and_can_retry(tmp_path):
@@ -364,7 +364,7 @@ def test_interrupted_migration_rolls_back_and_can_retry(tmp_path):
     except RuntimeError:
         pass
     with IntelligenceDB(path) as db:
-        assert db.connection.execute("PRAGMA user_version").fetchone()[0] == 8
+        assert db.connection.execute("PRAGMA user_version").fetchone()[0] == 9
         assert db.connection.execute("SELECT count(*) FROM staking_rewards").fetchone()[0] == 1
         assert db.connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 
