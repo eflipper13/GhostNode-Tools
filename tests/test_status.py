@@ -73,11 +73,25 @@ def test_service_states_and_unavailable(monkeypatch):
 
 
 def test_status_json_keeps_partial_results(monkeypatch):
-    monkeypatch.setattr(rpc, "collect_rpc", lambda config: rpc.Result(rpc.Status.ERROR, {"blockchain": {}, "network": {}}, "RPC request failed"))
-    monkeypatch.setattr(service, "collect_service", lambda config: service.Result(service.Status.UNKNOWN, {}, "systemd is unavailable"))
+    calls = []
+
+    def failed_rpc(config):
+        calls.append("rpc")
+        return rpc.Result(rpc.Status.ERROR, {"blockchain": {}, "network": {}}, "RPC request failed")
+
+    def unavailable_service(config):
+        calls.append("service")
+        return service.Result(service.Status.UNKNOWN, {}, "systemd is unavailable")
+
+    # status.py imports collector functions directly. Patch the call site so
+    # this test is isolated from live ghost-cli and systemctl state.
+    monkeypatch.setattr(status_command, "collect_rpc", failed_rpc)
+    monkeypatch.setattr(status_command, "collect_service", unavailable_service)
     result = CliRunner().invoke(cli, ["status", "--json"])
     payload = json.loads(result.output)
+    assert calls == ["rpc", "service"]
     assert result.exit_code == 1
     assert payload["status"] == "ERROR"
     assert set(payload["data"]) == {"rpc", "service"}
+    assert payload["data"]["rpc"]["data"] == {"blockchain": {}, "network": {}}
     assert "secret-like" not in result.output
