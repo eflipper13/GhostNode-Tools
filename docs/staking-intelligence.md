@@ -8,9 +8,12 @@ files outside this repository.
 
 ## Storage
 
-The default deployment path is `data/staking_intelligence.sqlite3`. SQLite is
-configured for WAL mode, a busy timeout, foreign keys, UTC timestamps, and
-transactional idempotent writes. Missing RPC fields remain `NULL`.
+The CLI fallback database path is `data/staking_intelligence.sqlite3`, but the
+systemd collector instance requires a **private** `GHOSTNODE_INTELLIGENCE_DB`
+path under `/home/<user>/.local/share/ghostnode-tools/`. The source checkout
+must stay read-only during service operation. SQLite uses WAL mode, a busy
+timeout, foreign keys, UTC timestamps and transactional idempotent writes;
+missing RPC fields remain `NULL`.
 
 Amounts are stored in atomic units throughout reward tracking.
 Raw RPC responses, credentials, addresses, seeds, and private keys must not be
@@ -56,9 +59,31 @@ The local runner is available as `python -m ghostnode collector`. It keeps the
 block scanner (60 seconds) and snapshots (15 minutes) on independent monotonic
 schedules, with a bounded retry backoff after RPC failures. Both writers use
 one shared process lock. `--check` does not open the database and `--once` runs
-one current snapshot plus one bounded scanner batch. The runner is not installed,
-enabled, or started as a systemd unit by the public release. Before deployment,
-validate the configured RPC whitelist against the production Ghost Core build
-and review the proposed systemd restrictions. Private production units, runtime
-data, logs, backups, and Donations extensions remain outside the public source
-tree.
+one current snapshot plus one bounded scanner batch. The runner is not installed, enabled, or started as a systemd unit by the
+public release. The system-level template `deploy/ghostnode-intelligence-collector@.service`
+assumes a Debian service account under `/home/<user>` (the `%i` systemd
+instance). It requires a protected private environment file at
+`/home/<user>/.config/ghostnode-tools/<user>.env` and a pre-existing, user-owned
+directory `/home/<user>/.local/share/ghostnode-tools/` with mode 0700. This
+file must set `GHOSTNODE_INTELLIGENCE_DB` to an absolute database path **inside
+that writable private directory**; it must also provide the existing CLI and
+Ghost Core datadir settings needed for read-only access. Keep the environment
+file private (mode 0600) and out of Git.
+
+The template deliberately avoids a hardcoded `ghost.service` dependency:
+service names vary by installation, while the runner performs its own RPC
+preflight and bounded retries. It preserves `ProtectSystem=strict` and
+`ProtectHome=read-only`, allowing writes only to the private SQLite directory
+(including WAL, SHM and lock files). An incorrect or missing private environment
+file is a startup error. Verify the **instantiated** unit with
+`systemd-analyze verify ghostnode-intelligence-collector@<user>.service`;
+this verifies unit syntax, not successful runtime database writes.
+
+Before any activation, perform `python -m ghostnode collector --check` with
+the intended private database path. This probes RPC without creating SQLite.
+Review first-baseline behavior, backup/restore, schema, process locking, disk
+cost and rollback separately. Only after explicit authorization should a
+bounded `--once` create the initial baseline; enabling the continuous service
+is a distinct later decision. Never infer historical staking rewards from
+the initial snapshot. Private production environments, runtime data, logs,
+backups and Donations extensions remain outside the public source tree.
