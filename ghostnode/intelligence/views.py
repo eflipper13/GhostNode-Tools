@@ -89,15 +89,25 @@ def performance(path: str | Path, period: str = "24h", limit: int = 1000,
                     except (TypeError, ValueError, AttributeError):
                         trusted = None
                     if trusted is not None: series["wallet_balance"].append({"timestamp": ts, "value": trusted})
-            reward_rows = db.connection.execute(
-                "SELECT created_at,wallet_reward_atomic FROM staking_rewards "
+            reward_sql = (
+                "SELECT event_time,created_at,wallet_reward_atomic FROM staking_rewards "
                 "WHERE status='MATURED' AND data_completeness='COMPLETE' "
                 "AND wallet_reward_atomic IS NOT NULL AND wallet_reward_atomic > 0 "
-                "ORDER BY created_at LIMIT ?", (limit,)).fetchall()
+            )
+            reward_params: list[Any] = []
+            if since:
+                reward_sql += "AND COALESCE(event_time,created_at)>=? "
+                reward_params.append(since)
+            reward_sql += "ORDER BY COALESCE(event_time,created_at),id LIMIT ?"
+            reward_params.append(limit)
+            reward_rows = db.connection.execute(reward_sql, reward_params).fetchall()
             for reward in reward_rows:
                 if isinstance(reward["wallet_reward_atomic"], int):
                     cumulative += reward["wallet_reward_atomic"]
-                    series["cumulative_confirmed_rewards"].append({"timestamp": reward["created_at"], "value_atomic": cumulative})
+                    series["cumulative_confirmed_rewards"].append({
+                        "timestamp": reward["event_time"] or reward["created_at"],
+                        "value_atomic": cumulative,
+                    })
             return {"status": "OK", "data": records, "series": series, "period": period}
     except (sqlite3.Error, OSError):
         return _error()
@@ -114,10 +124,14 @@ def rewards(path: str | Path, status: str | None = None, limit: int = 100, offse
         with _db(path) as db:
             clauses, params = [], []
             if status: clauses.append("status=?"); params.append(status)
-            if since: clauses.append("created_at>=?"); params.append(since)
-            if until: clauses.append("created_at<=?"); params.append(until)
+            if since: clauses.append("COALESCE(event_time,created_at)>=?"); params.append(since)
+            if until: clauses.append("COALESCE(event_time,created_at)<=?"); params.append(until)
             where = " WHERE " + " AND ".join(clauses) if clauses else ""
-            rows = db.connection.execute(f"SELECT * FROM staking_rewards{where} ORDER BY created_at DESC LIMIT ? OFFSET ?", (*params, limit, offset)).fetchall()
+            rows = db.connection.execute(
+                f"SELECT * FROM staking_rewards{where} "
+                "ORDER BY COALESCE(event_time,created_at) DESC,id DESC LIMIT ? OFFSET ?",
+                (*params, limit, offset),
+            ).fetchall()
             records = [dict(row) for row in rows]
             ids = [record["event_id"] for record in records if record.get("event_id") is not None]
             history = []

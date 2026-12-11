@@ -127,7 +127,7 @@ def test_concurrent_v6_initialization_migrates_under_writer_lock_and_preserves_s
 
     assert [result["status"] for result in results] == ["COMPLETE", "COMPLETE"]
     with IntelligenceDB(path) as db:
-        assert db.connection.execute("PRAGMA user_version").fetchone()[0] == 9
+        assert db.connection.execute("PRAGMA user_version").fetchone()[0] == 10
         state = db.state("main")
         assert (state["tip_height"], state["tip_hash"], state["last_scanned_height"]) == (42, "baseline-hash", 42)
         assert db.connection.execute("SELECT count(*) FROM wallet_history_scan").fetchone()[0] == 1
@@ -153,6 +153,75 @@ def test_page_budget_resumes_after_restart_and_marks_completion_only_on_short_pa
     with IntelligenceDB(path) as db:
         row = db.connection.execute("SELECT next_skip,status FROM wallet_history_scan").fetchone()
         assert tuple(row) == (0, "COMPLETE")
+
+
+def test_intra_page_rpc_budget_cursor_resumes_without_reverifying_completed_stakes(tmp_path):
+    template = json.loads((Path(__file__).parent / "fixtures/ghost_pos_block_1665404.json").read_text())
+    prev_txid = template["tx"][0]["vin"][0]["txid"]
+    blocks = {}
+    candidates = []
+    for index in range(30):
+        block = json.loads(json.dumps(template))
+        height = 1665404 + index
+        block_hash = f"{index + 1:064x}"
+        txid = f"{index + 100:064x}"
+        block["height"] = height
+        block["hash"] = block_hash
+        block["tx"][0]["txid"] = txid
+        block["time"] = 1790000000 + index * 60
+        blocks[block_hash] = block
+        candidates.append({"txid": txid, "blockhash": block_hash, "category": "stake",
+                           "amount": "1003.18839195", "vout": 1,
+                           "confirmations": 1000, "blockheight": height})
+    funding = {"txid": prev_txid, "blockhash": "a" * 64, "category": "receive",
+               "amount": "1000", "vout": 0, "confirmations": 1000, "blockheight": 10}
+    page = candidates + [funding]
+    page.extend({"txid": f"{index + 10000:064x}", "blockhash": "b" * 64,
+                 "category": "receive", "vout": 0, "blockheight": 20}
+                for index in range(1000 - len(page)))
+    blocks_by_height = {block["height"]: block["hash"] for block in blocks.values()}
+    getblock_counts = {block_hash: 0 for block_hash in blocks}
+
+    def rpc(method, args):
+        if method == "listtransactions":
+            if args[2] == 0:
+                return page[:args[1]], None
+            if args[2] == 1000:
+                return [], None
+            raise AssertionError(args)
+        if method == "getblockhash":
+            if args[0] == 10:
+                return "a" * 64, None
+            return blocks_by_height[args[0]], None
+        if method == "getblock":
+            getblock_counts[args[0]] += 1
+            return blocks[args[0]], None
+        if method == "gettxout":
+            return None, None
+        if method == "getrawtransaction":
+            assert args == [prev_txid, 1, "a" * 64]
+            return ({"txid": prev_txid, "blockhash": "a" * 64,
+                     "vout": [{"value": 1000, "scriptPubKey": {"addresses": ["mine"]}}]}, None)
+        if method == "getaddressinfo":
+            return {"ismine": True}, None
+        raise AssertionError(method)
+
+    path = tmp_path / "history.sqlite3"
+    results = []
+    for _ in range(10):
+        result = recover_wallet_history(str(path), rpc)
+        results.append(result)
+        assert result["rpc_calls"] <= 80
+        if result["status"] == "COMPLETE":
+            break
+    assert results[0]["status"] == "PARTIAL"
+    assert results[0]["entry_cursor"] > 0
+    assert results[-1]["status"] == "COMPLETE"
+    assert len(results) > 1
+    assert list(getblock_counts.values()) == [1] * len(blocks)
+    with IntelligenceDB(path) as db:
+        assert db.connection.execute("SELECT count(*) FROM staking_events").fetchone()[0] == len(blocks)
+        assert db.connection.execute("SELECT count(*) FROM staking_rewards").fetchone()[0] == len(blocks)
 
 
 def test_rpc_failure_retains_cursor_and_reports_unavailable(tmp_path):
@@ -223,13 +292,18 @@ def test_verified_historical_stake_uses_attributed_reward_not_wallet_amount(tmp_
         assert db.connection.execute("SELECT status FROM staking_rewards").fetchone()[0] == "ORPHANED"
 
 
-def test_multiple_verified_historical_rewards_are_recovered_once_each(tmp_path):
+def test_multiple_verified_historical_rewards_are_recovered_once_each(tmp_path, monkeypatch):
+    import ghostnode.intelligence.rewards as reward_module
+    from ghostnode.intelligence.views import performance, rewards
+
     original = json.loads((Path(__file__).parent / "fixtures/ghost_pos_block_1665404.json").read_text())
     prev_txid = original["tx"][0]["vin"][0]["txid"]
     second = json.loads(json.dumps(original))
     second["height"] += 1
     second["hash"] = "f" * 64
     second["tx"][0]["txid"] = "e" * 64
+    original["time"] = int(datetime(2024, 1, 2, 3, 4, tzinfo=timezone.utc).timestamp())
+    second["time"] = int(datetime(2024, 2, 3, 4, 5, tzinfo=timezone.utc).timestamp())
     blocks = {original["hash"]: original, second["hash"]: second}
     entries = [
         {"txid": block["tx"][0]["txid"], "blockhash": block["hash"], "category": "stake",
@@ -256,13 +330,37 @@ def test_multiple_verified_historical_rewards_are_recovered_once_each(tmp_path):
             return {"ismine": True}, None
         raise AssertionError(method)
 
-    result = recover_wallet_history(str(tmp_path / "history.sqlite3"), rpc)
+    path = tmp_path / "history.sqlite3"
+    ingestion_time = "2026-12-11T12:00:00+00:00"
+    monkeypatch.setattr(reward_module, "utc_now", lambda: ingestion_time)
+    result = recover_wallet_history(str(path), rpc)
+    repeated = recover_wallet_history(str(path), rpc)
 
     assert result["status"] == "COMPLETE"
+    assert repeated["status"] == "COMPLETE"
     assert result["processed"] == 2
     with IntelligenceDB(tmp_path / "history.sqlite3") as db:
-        assert db.connection.execute("SELECT count(*) FROM staking_rewards").fetchone()[0] == 2
-        assert db.connection.execute("SELECT count(*) FROM staking_rewards WHERE wallet_reward_atomic=318839195 AND status='MATURED'").fetchone()[0] == 2
+        rows = db.connection.execute(
+            "SELECT wallet_reward_atomic,status,event_time,created_at FROM staking_rewards ORDER BY event_time"
+        ).fetchall()
+        assert len(rows) == 2
+        assert [row["wallet_reward_atomic"] for row in rows] == [318839195, 318839195]
+        assert [row["status"] for row in rows] == ["MATURED", "MATURED"]
+        assert [row["event_time"] for row in rows] == [
+            "2024-01-02T03:04:00+00:00", "2024-02-03T04:05:00+00:00"
+        ]
+        assert [row["created_at"] for row in rows] == [ingestion_time, ingestion_time]
+
+    chart = performance(path, "ALL")
+    reward_series = chart["series"]["cumulative_confirmed_rewards"]
+    assert [row["timestamp"] for row in reward_series] == [
+        "2024-01-02T03:04:00+00:00", "2024-02-03T04:05:00+00:00"
+    ]
+    assert [row["value_atomic"] for row in reward_series] == [318839195, 637678390]
+    january = rewards(path, since="2024-01-01T00:00:00+00:00", until="2024-01-31T23:59:59+00:00")
+    february = rewards(path, since="2024-02-01T00:00:00+00:00", until="2024-02-29T23:59:59+00:00")
+    assert [row["event_time"] for row in january["data"]] == ["2024-01-02T03:04:00+00:00"]
+    assert [row["event_time"] for row in february["data"]] == ["2024-02-03T04:05:00+00:00"]
 
 
 def test_stake_prevout_context_is_reused_across_wallet_history_pages_without_txindex(tmp_path):

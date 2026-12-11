@@ -128,3 +128,12 @@ reward. Checkpoint reads are read-only; any schema initialization or migration
 runs under the shared SQLite writer lock. The history worker does not take the
 long-lived instance lock or change `chain_state`, so block scanning and staking
 snapshots keep their independent schedules.
+
+When a bounded RPC budget expires in the middle of a wallet-history page, the
+private checkpoint stores the next entry index as well as the page offset.
+Completed candidates in that page are not reprocessed on the next cycle. A
+changed page-head fingerprint resets the offset and entry cursor so newly
+arriving wallet transactions cannot leave gaps. Verified rewards retain the
+canonical block timestamp in `event_time`; `created_at` remains the original
+first-ingestion timestamp. Reward timelines and date filters use `event_time`,
+falling back to `created_at` only for older records without block-time data.

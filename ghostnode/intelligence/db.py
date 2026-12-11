@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 
 SCHEMA = """
@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS staking_rewards (
  treasury_reward_atomic INTEGER, gvr_reward_atomic INTEGER, maturity_height INTEGER,
  matured_at TEXT, spent_status TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'UNVERIFIED',
  data_completeness TEXT NOT NULL DEFAULT 'UNKNOWN', source_rpc TEXT NOT NULL,
+ event_time TEXT,
  created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
  FOREIGN KEY(event_id) REFERENCES staking_events(id)
 );
@@ -81,7 +82,8 @@ CREATE TABLE IF NOT EXISTS chain_state (
 CREATE TABLE IF NOT EXISTS wallet_history_scan (
  network TEXT NOT NULL, wallet_name TEXT NOT NULL, next_skip INTEGER NOT NULL DEFAULT 0,
  status TEXT NOT NULL DEFAULT 'UNAVAILABLE', pages_scanned INTEGER NOT NULL DEFAULT 0,
- head_fingerprint TEXT, unresolved_count INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL,
+ head_fingerprint TEXT, unresolved_count INTEGER NOT NULL DEFAULT 0,
+ entry_cursor INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL,
  PRIMARY KEY(network, wallet_name)
 );
 CREATE TABLE IF NOT EXISTS wallet_history_tx_context (
@@ -172,6 +174,8 @@ class IntelligenceDB:
                 self.connection.execute("ALTER TABLE staking_rewards ADD COLUMN data_completeness TEXT NOT NULL DEFAULT 'UNKNOWN'")
                 if migration_hook:
                     migration_hook("after_data_completeness")
+            if "event_time" not in columns:
+                self.connection.execute("ALTER TABLE staking_rewards ADD COLUMN event_time TEXT")
             run_columns = {row[1] for row in self.connection.execute("PRAGMA table_info(collector_runs)")}
             if "owner_pid" not in run_columns:
                 self.connection.execute("ALTER TABLE collector_runs ADD COLUMN owner_pid INTEGER")
@@ -214,6 +218,8 @@ class IntelligenceDB:
             history_columns = {row[1] for row in self.connection.execute("PRAGMA table_info(wallet_history_scan)")}
             if "unresolved_count" not in history_columns:
                 self.connection.execute("ALTER TABLE wallet_history_scan ADD COLUMN unresolved_count INTEGER NOT NULL DEFAULT 0")
+            if "entry_cursor" not in history_columns:
+                self.connection.execute("ALTER TABLE wallet_history_scan ADD COLUMN entry_cursor INTEGER NOT NULL DEFAULT 0")
             self.connection.execute("""CREATE TABLE IF NOT EXISTS wallet_history_tx_context (
                 network TEXT NOT NULL, wallet_name TEXT NOT NULL, txid TEXT NOT NULL,
                 blockhash TEXT NOT NULL, blockheight INTEGER NOT NULL,

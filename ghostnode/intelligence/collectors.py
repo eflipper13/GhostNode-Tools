@@ -230,7 +230,7 @@ def prepare_block_plan(path: str | Path, rpc: RPC, network: str = "main", batch_
                 if key in block
             }
             reward_block.update({"hash": block.get("hash"), "height": height,
-                                 "coinstake": first_tx["txid"],
+                                 "coinstake": first_tx["txid"], "time": block.get("time"),
                                  "reward_source": "getblock+listtransactions+attribution"})
             try:
                 normalized = normalize_reward_transaction(block, rpc, verified_history_index)
@@ -384,6 +384,7 @@ def recover_block(db: IntelligenceDB, rpc: RPC, height: int, network: str = "mai
     reward_block = {key: block[key] for key in
                     ("stakereward", "blockreward", "treasuryreward", "gvrreward") if key in block}
     reward_block.update({"hash": block_hash, "height": height, "coinstake": first["txid"],
+                         "time": block.get("time"),
                          "reward_source": "getblock+listtransactions+attribution"})
     try:
         normalized = normalize_reward_transaction(block, rpc, verified_history_index)

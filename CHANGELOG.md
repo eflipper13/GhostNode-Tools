@@ -11,6 +11,10 @@
 - Kept historical recovery independent from block cursor state and snapshots.
 - Added offline coverage for empty history, pagination restart, RPC failures,
   and changing wallet-history page windows.
+- Persisted an intra-page wallet-history cursor so RPC-budget exhaustion resumes
+  at the unprocessed candidate without replaying completed entries.
+- Kept verified block event time separate from first-ingestion time and used it
+  for historical reward timelines and date filtering.
 
 ## 0.3.2
 

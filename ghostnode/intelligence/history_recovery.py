@@ -53,10 +53,11 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
     path = str(Path(db_path).expanduser())
     row = _read_checkpoint(path, network, wallet_name, lock_path)
     skip = int(row["next_skip"]) if row else 0
+    entry_cursor = int(row["entry_cursor"]) if row else 0
     old_head = row["head_fingerprint"] if row else None
     prior_pages = int(row["pages_scanned"]) if row else 0
     unresolved_count = int(row["unresolved_count"]) if row else 0
-    if row and not skip and row["status"] == "PARTIAL":
+    if row and not skip and not entry_cursor and row["status"] == "PARTIAL":
         unresolved_count = 0
     head_probe, error = bounded_rpc("listtransactions", ["*", HEAD_FINGERPRINT_SIZE, 0])
     if error or not isinstance(head_probe, list):
@@ -74,10 +75,12 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
             return {"status": "COMPLETE", "pages": 0, "processed": 0,
                     "rpc_calls": calls, "unchanged": True}
         skip = 0
+        entry_cursor = 0
         prior_pages = 0
         unresolved_count = 0
-    if skip and old_head and fingerprint != old_head:
+    if (skip or entry_cursor) and old_head and fingerprint != old_head:
         skip = 0
+        entry_cursor = 0
         prior_pages = 0
         unresolved_count = 0
     if skip >= MAX_TRANSACTION_PAGES * TRANSACTION_PAGE_SIZE:
@@ -89,7 +92,8 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
         if error or not isinstance(head_page, list):
             state = "PARTIAL" if error == "RPC_BUDGET_EXHAUSTED" else "UNAVAILABLE"
             _save_checkpoint(path, network, wallet_name, skip, state, prior_pages,
-                             fingerprint, unresolved_count, lock_path)
+                             fingerprint, unresolved_count, lock_path,
+                             entry_cursor=entry_cursor)
             return {"status": state, "pages": 0, "processed": 0, "rpc_calls": calls}
     pages = 0
     processed = 0
@@ -100,14 +104,18 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
         if error or not isinstance(entries, list):
             state = "PARTIAL" if error == "RPC_BUDGET_EXHAUSTED" else "UNAVAILABLE"
             _save_checkpoint(path, network, wallet_name, skip, state, prior_pages + pages,
-                             fingerprint, unresolved_count, lock_path)
+                             fingerprint, unresolved_count, lock_path,
+                             entry_cursor=entry_cursor)
             return {"status": state, "pages": pages, "processed": processed, "rpc_calls": calls}
         page_end = len(entries) < TRANSACTION_PAGE_SIZE
         blockhash_cache: dict[int, str] = {}
         page_unresolved = 0
+        resume_entry_cursor = entry_cursor
         # Candidate hints are validated against the active canonical block and
         # the coinstake transaction before reward attribution is attempted.
-        for entry in entries:
+        for entry_index, entry in enumerate(entries):
+            if entry_index < entry_cursor:
+                continue
             if not isinstance(entry, dict) or entry.get("category") not in {"stake", "orphaned_stake"}:
                 continue
             if entry.get("category") == "orphaned_stake":
@@ -124,6 +132,7 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
             canonical_hash, hash_error = bounded_rpc("getblockhash", [height])
             if hash_error == "RPC_BUDGET_EXHAUSTED":
                 exhausted = True
+                resume_entry_cursor = entry_index
                 break
             if hash_error or canonical_hash != claimed_hash:
                 if not hash_error and canonical_hash != claimed_hash:
@@ -134,6 +143,7 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
             blockhash_cache[height] = canonical_hash
             block = _get_block(bounded_rpc, height)
             if exhausted:
+                resume_entry_cursor = entry_index
                 break
             if not block or block.get("hash") != canonical_hash:
                 page_unresolved += 1
@@ -157,11 +167,12 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
                 page_unresolved += 1
                 continue
             reward_block = {key: block[key] for key in
-                            ("stakereward", "blockreward", "treasuryreward", "gvrreward") if key in block}
+                            ("stakereward", "blockreward", "treasuryreward", "gvrreward", "time") if key in block}
             reward_block.update({"hash": canonical_hash, "height": height, "coinstake": txid,
-                                 "reward_source": "getblock+listtransactions+attribution"})
+                                 "reward_source": "history_recovery:getblock+listtransactions+attribution"})
             normalized = normalize_reward_transaction(block, bounded_rpc, index)
             if exhausted:
+                resume_entry_cursor = entry_index
                 break
             attribution = normalized.attribution
             # Never pass the wallet's amount field as income. Only the
@@ -193,9 +204,12 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
                         raise
             processed += 1
         if exhausted:
+            unresolved_count += page_unresolved
             _save_checkpoint(path, network, wallet_name, skip, "PARTIAL", prior_pages + pages,
-                             fingerprint, unresolved_count, lock_path, entries)
-            return {"status": "PARTIAL", "pages": pages, "processed": processed, "rpc_calls": calls}
+                             fingerprint, unresolved_count, lock_path, entries,
+                             entry_cursor=resume_entry_cursor)
+            return {"status": "PARTIAL", "pages": pages, "processed": processed,
+                    "rpc_calls": calls, "entry_cursor": resume_entry_cursor}
         pages += 1
         unresolved_count += page_unresolved
         new_skip = skip + len(entries)
@@ -207,6 +221,7 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
             return {"status": status, "pages": pages, "processed": processed,
                     "rpc_calls": calls, "unresolved_candidates": unresolved_count}
         skip = new_skip
+        entry_cursor = 0
         if skip >= MAX_TRANSACTION_PAGES * TRANSACTION_PAGE_SIZE:
             _save_checkpoint(path, network, wallet_name, skip, "PARTIAL",
                              prior_pages + pages, fingerprint, unresolved_count, lock_path)
@@ -248,7 +263,7 @@ def _history_schema_ready(path: str) -> bool:
         finally:
             connection.close()
         return (version >= SCHEMA_VERSION
-                and {"unresolved_count", "head_fingerprint", "updated_at"} <= scan_columns
+                and {"unresolved_count", "entry_cursor", "head_fingerprint", "updated_at"} <= scan_columns
                 and {"txid", "blockhash", "blockheight"} <= context_columns)
     except sqlite3.Error:
         return False
@@ -294,7 +309,8 @@ def _read_prevout_context(path: str, network: str, wallet_name: str,
 def _save_checkpoint(path: str, network: str, wallet_name: str, skip: int,
                      status: str, pages: int, fingerprint: str | None,
                      unresolved_count: int, lock_path: str | None,
-                     entries: list[dict[str, Any]] | None = None) -> None:
+                     entries: list[dict[str, Any]] | None = None,
+                     entry_cursor: int = 0) -> None:
     with CollectorLock(lock_path or path + ".lock", blocking=True):
         with IntelligenceDB(path) as db:
             for entry in entries or []:
@@ -310,11 +326,12 @@ def _save_checkpoint(path: str, network: str, wallet_name: str, skip: int,
                         (network, wallet_name, txid, blockhash, height),
                     )
             db.connection.execute(
-                "INSERT INTO wallet_history_scan(network,wallet_name,next_skip,status,pages_scanned,head_fingerprint,unresolved_count,updated_at) "
-                "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(network,wallet_name) DO UPDATE SET "
+                "INSERT INTO wallet_history_scan(network,wallet_name,next_skip,status,pages_scanned,head_fingerprint,unresolved_count,entry_cursor,updated_at) "
+                "VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(network,wallet_name) DO UPDATE SET "
                 "next_skip=excluded.next_skip,status=excluded.status,pages_scanned=excluded.pages_scanned,"
-                "head_fingerprint=excluded.head_fingerprint,unresolved_count=excluded.unresolved_count,updated_at=excluded.updated_at",
-                (network, wallet_name, skip, status, pages, fingerprint, unresolved_count, utc_now()),
+                "head_fingerprint=excluded.head_fingerprint,unresolved_count=excluded.unresolved_count,"
+                "entry_cursor=excluded.entry_cursor,updated_at=excluded.updated_at",
+                (network, wallet_name, skip, status, pages, fingerprint, unresolved_count, entry_cursor, utc_now()),
             )
             db.connection.commit()
 
