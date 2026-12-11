@@ -115,6 +115,81 @@ def test_verified_historical_stake_uses_attributed_reward_not_wallet_amount(tmp_
         assert db.connection.execute("SELECT status FROM staking_rewards").fetchone()[0] == "ORPHANED"
 
 
+def test_multiple_verified_historical_rewards_are_recovered_once_each(tmp_path):
+    original = json.loads((Path(__file__).parent / "fixtures/ghost_pos_block_1665404.json").read_text())
+    prev_txid = original["tx"][0]["vin"][0]["txid"]
+    second = json.loads(json.dumps(original))
+    second["height"] += 1
+    second["hash"] = "f" * 64
+    second["tx"][0]["txid"] = "e" * 64
+    blocks = {original["hash"]: original, second["hash"]: second}
+    entries = [
+        {"txid": block["tx"][0]["txid"], "blockhash": block["hash"], "category": "stake",
+         "amount": "1003.18839195", "vout": 1, "confirmations": 1000, "blockheight": block["height"]}
+        for block in (original, second)
+    ]
+    entries.append({"txid": prev_txid, "blockhash": "a" * 64, "category": "receive",
+                    "amount": "1000", "confirmations": 1000, "blockheight": 10})
+
+    def rpc(method, args):
+        if method == "listtransactions":
+            return entries, None
+        if method == "getblockhash":
+            return ("a" * 64 if args == [10] else
+                    next(block["hash"] for block in blocks.values() if block["height"] == args[0])), None
+        if method == "getblock":
+            return blocks[args[0]], None
+        if method == "gettxout":
+            return None, None
+        if method == "getrawtransaction":
+            return ({"txid": prev_txid, "blockhash": "a" * 64,
+                     "vout": [{"value": 1000, "scriptPubKey": {"addresses": ["mine"]}}]}, None)
+        if method == "getaddressinfo":
+            return {"ismine": True}, None
+        raise AssertionError(method)
+
+    result = recover_wallet_history(str(tmp_path / "history.sqlite3"), rpc)
+
+    assert result["status"] == "COMPLETE"
+    assert result["processed"] == 2
+    with IntelligenceDB(tmp_path / "history.sqlite3") as db:
+        assert db.connection.execute("SELECT count(*) FROM staking_rewards").fetchone()[0] == 2
+        assert db.connection.execute("SELECT count(*) FROM staking_rewards WHERE wallet_reward_atomic=318839195 AND status='MATURED'").fetchone()[0] == 2
+
+
+def test_verified_historical_reward_remains_immature_below_101_confirmations(tmp_path):
+    fixture = json.loads((Path(__file__).parent / "fixtures/ghost_pos_block_1665404.json").read_text())
+    prev_txid = fixture["tx"][0]["vin"][0]["txid"]
+    candidate = {"txid": fixture["tx"][0]["txid"], "blockhash": fixture["hash"],
+                 "category": "stake", "amount": "1003.18839195", "vout": 1,
+                 "confirmations": 100, "blockheight": fixture["height"]}
+    funding = {"txid": prev_txid, "blockhash": "a" * 64, "category": "receive",
+               "amount": "1000", "confirmations": 1000, "blockheight": 10}
+
+    def rpc(method, args):
+        if method == "listtransactions":
+            return [candidate, funding], None
+        if method == "getblockhash":
+            return ("a" * 64 if args == [10] else fixture["hash"]), None
+        if method == "getblock":
+            return fixture, None
+        if method == "gettxout":
+            return None, None
+        if method == "getrawtransaction":
+            return ({"txid": prev_txid, "blockhash": "a" * 64,
+                     "vout": [{"value": 1000, "scriptPubKey": {"addresses": ["mine"]}}]}, None)
+        if method == "getaddressinfo":
+            return {"ismine": True}, None
+        raise AssertionError(method)
+
+    result = recover_wallet_history(str(tmp_path / "history.sqlite3"), rpc)
+
+    assert result["status"] == "COMPLETE"
+    with IntelligenceDB(tmp_path / "history.sqlite3") as db:
+        row = db.connection.execute("SELECT wallet_reward_atomic,status,data_completeness FROM staking_rewards").fetchone()
+        assert tuple(row) == (318839195, "IMMATURE", "COMPLETE")
+
+
 def test_snapshot_can_commit_while_history_rpc_is_reading(tmp_path):
     from ghostnode.intelligence.collectors import collect_snapshot
 
