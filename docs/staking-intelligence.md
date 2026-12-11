@@ -15,6 +15,26 @@ must stay read-only during service operation. SQLite uses WAL mode, a busy
 timeout, foreign keys, UTC timestamps and transactional idempotent writes;
 missing RPC fields remain `NULL`.
 
+## Read-only dashboard access in WAL mode
+
+Dashboard views open the private SQLite database using `mode=ro` and do not
+write application records or trigger migrations. However, SQLite's WAL-mode
+readers can require creation/access of `-shm` and `-wal` support files in the
+**same directory** as the database when those files do not already exist. These
+files can appear and disappear as connections start and stop. With systemd
+`ProtectSystem=strict` and `ProtectHome=read-only`, the dashboard can otherwise
+report `UNKNOWN` after the collector has correctly written snapshots.
+
+For this reason, both collector and dashboard system-level templates grant a
+narrow `ReadWritePaths=/home/%i/.local/share/ghostnode-tools` exception
+solely for the private intelligence database directory. The web application
+continues to use SQLite read-only mode; the OS-level exception is for WAL
+support files, **not** permission to change Ghost Core or wallet state.
+Keep this directory private to the application user and never expose it
+through the public repository. Do not remove `-wal` or `-shm` files by hand,
+switch the live reader to `immutable=1`, or grant broad write access to
+`/home` or the wallet.
+
 Amounts are stored in atomic units throughout reward tracking.
 Raw RPC responses, credentials, addresses, seeds, and private keys must not be
 stored.
