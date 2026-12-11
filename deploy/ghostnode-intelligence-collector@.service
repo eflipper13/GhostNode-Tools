@@ -1,16 +1,15 @@
 [Unit]
 Description=GhostNode Tools staking intelligence collector (%i)
-Requires=ghost.service
-After=ghost.service network-online.target
+After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
 User=%i
 Group=%i
-WorkingDirectory=%h/ghostnode-tools
-EnvironmentFile=-%h/.config/ghostnode-tools/%i.env
-ExecStart=%h/ghostnode-tools/.venv/bin/python -m ghostnode collector
+WorkingDirectory=/home/%i/ghostnode-tools
+EnvironmentFile=/home/%i/.config/ghostnode-tools/%i.env
+ExecStart=/home/%i/ghostnode-tools/.venv/bin/python -m ghostnode collector
 Restart=on-failure
 RestartSec=15
 KillSignal=SIGTERM
@@ -19,7 +18,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=%h/ghostnode-tools/data
+ReadWritePaths=/home/%i/.local/share/ghostnode-tools
 StandardOutput=journal
 StandardError=journal
 UMask=0077
