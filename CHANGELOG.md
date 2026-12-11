@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Added bounded, resumable historical wallet staking recovery with an
+  independent SQLite checkpoint and strict principal/reward evidence rules.
+- Kept historical recovery independent from block cursor state and snapshots.
+- Added offline coverage for empty history, pagination restart, RPC failures,
+  and changing wallet-history page windows.
+
 ## 0.3.2
 
 - Corrected Ghost-specific PoS block detection and exact atomic-unit reward

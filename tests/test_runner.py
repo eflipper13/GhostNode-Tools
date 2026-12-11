@@ -59,8 +59,9 @@ def test_once_runs_one_snapshot_and_one_batch_after_preflight(tmp_path):
     item.preflight = lambda: (True, None)
     item.run_snapshot = lambda: calls.append("snapshot")
     item.run_blocks = lambda: calls.append("blocks")
+    item.run_history_recovery = lambda: calls.append("history")
     assert item.once() == 0
-    assert calls == ["snapshot", "blocks"]
+    assert calls == ["snapshot", "blocks", "history"]
 
 
 def test_once_records_successful_run(tmp_path):
@@ -68,6 +69,7 @@ def test_once_records_successful_run(tmp_path):
     item.preflight = lambda: (True, None)
     item.run_snapshot = lambda: {"rpc_status": "OK"}
     item.run_blocks = lambda: {"status": "OK", "processed": 0, "height": 123}
+    item.run_history_recovery = lambda: {"status": "COMPLETE"}
     assert item.once() == 0
     from ghostnode.intelligence.db import IntelligenceDB
     with IntelligenceDB(tmp_path / "intelligence.sqlite3") as db:

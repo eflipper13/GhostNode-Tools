@@ -44,7 +44,9 @@ stored.
 - snapshots: every 15 minutes;
 - block scan: every 60 seconds;
 - the first run records a `BASELINE` at the current tip and does not backfill
-  historical blocks; subsequent catch-up starts at `chain_state.last_scanned_height + 1`;
+  historical blocks; a separate wallet-history worker starts a bounded recovery
+  scan on first initialization and for existing databases; subsequent block
+  catch-up starts at `chain_state.last_scanned_height + 1`;
 - catch-up is bounded by the caller's batch policy and never advances
   `chain_state` past a block whose reward transaction history could not be read;
 - each reward separates lifecycle (`MATURED`, `IMMATURE`, etc.) from economic
@@ -107,3 +109,16 @@ bounded `--once` create the initial baseline; enabling the continuous service
 is a distinct later decision. Never infer historical staking rewards from
 the initial snapshot. Private production environments, runtime data, logs,
 backups and Donations extensions remain outside the public source tree.
+
+Historical recovery reads paged `listtransactions` wallet entries marked
+`stake` and verifies candidates against the active block hash and coinstake
+TXID. It stores a separate `wallet_history_scan` checkpoint, limits each cycle
+to a fixed RPC budget, and reports `COMPLETE`, `PARTIAL`, or `UNAVAILABLE`.
+Page-window changes restart the offset scan from the newest page; a page limit
+or RPC failure never reports completion. Historical rewards enter confirmed
+income only when prevout and wallet-output evidence provide complete
+principal/reward attribution and the reward has matured. `amount` alone is
+never treated as income. Orphaned candidates are excluded. The history worker
+uses the SQLite writer lock only while committing rewards and checkpoints; it
+does not take the long-lived instance lock or change `chain_state`, so block
+scanning and staking snapshots keep their independent schedules.

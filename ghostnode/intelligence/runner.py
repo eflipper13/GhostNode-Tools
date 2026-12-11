@@ -16,6 +16,7 @@ from ghostnode.intelligence.db import IntelligenceDB, utc_now
 from ghostnode.intelligence.diagnostics import sanitize_error
 from ghostnode.intelligence.process_identity import current_identity
 from ghostnode.intelligence.lock import CollectorLock, InstanceLock
+from ghostnode.intelligence.history_recovery import recover_wallet_history
 
 LOG = logging.getLogger("ghostnode.collector")
 
@@ -112,6 +113,15 @@ class CollectorRunner:
                  result.get("status"), result.get("processed", 0), result.get("height"))
         return result
 
+    def run_history_recovery(self) -> dict[str, Any]:
+        result = recover_wallet_history(
+            str(self.db_path), self._rpc, self.wallet_name,
+            lock_path=str(self.lock_path), page_budget=2,
+        )
+        LOG.info("wallet history recovery: status=%s pages=%s processed=%s",
+                 result.get("status"), result.get("pages"), result.get("processed", 0))
+        return result
+
     def once(self) -> int:
         with InstanceLock(self.instance_lock_path):
             self.recover_runs()
@@ -124,6 +134,8 @@ class CollectorRunner:
                 self.run_snapshot()
                 result = {"status": "SNAPSHOT_OK"}
                 result = self.run_blocks()
+                result = result if isinstance(result, dict) else {}
+                result["history_recovery"] = self.run_history_recovery()
             except Exception as exc:
                 self._finish_run(run_id, "PARTIAL" if result else "FAILED", result, exc)
                 LOG.error("collector once failed: %s", sanitize_error(exc))
@@ -176,6 +188,9 @@ class CollectorRunner:
                                  name="ghostnode-block-scanner"),
                 threading.Thread(target=self._worker, args=("snapshot", self.snapshot_interval, self.run_snapshot),
                                  name="ghostnode-snapshot"),
+                threading.Thread(target=self._worker, args=("wallet history recovery", self.block_interval,
+                                                             self.run_history_recovery),
+                                 name="ghostnode-history-recovery"),
             ]
             for thread in threads:
                 thread.start()

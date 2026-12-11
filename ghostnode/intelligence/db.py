@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 
 SCHEMA = """
@@ -77,6 +77,12 @@ CREATE TABLE IF NOT EXISTS collector_runs (
 CREATE TABLE IF NOT EXISTS chain_state (
  network TEXT PRIMARY KEY, tip_height INTEGER, tip_hash TEXT, last_scanned_height INTEGER,
  updated_at TEXT NOT NULL, reorg_epoch INTEGER NOT NULL DEFAULT 0, schema_version INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS wallet_history_scan (
+ network TEXT NOT NULL, wallet_name TEXT NOT NULL, next_skip INTEGER NOT NULL DEFAULT 0,
+ status TEXT NOT NULL DEFAULT 'UNAVAILABLE', pages_scanned INTEGER NOT NULL DEFAULT 0,
+ head_fingerprint TEXT, updated_at TEXT NOT NULL,
+ PRIMARY KEY(network, wallet_name)
 );
 CREATE INDEX IF NOT EXISTS idx_snapshots_time ON staking_snapshots(captured_at);
 CREATE INDEX IF NOT EXISTS idx_blocks_height ON chain_blocks(network, height);
@@ -193,6 +199,11 @@ class IntelligenceDB:
             self.connection.execute("CREATE INDEX IF NOT EXISTS idx_reward_inputs_reward ON reward_inputs(reward_id)")
             self.connection.execute("CREATE INDEX IF NOT EXISTS idx_reward_outputs_reward ON reward_outputs(reward_id)")
             self.connection.execute("CREATE INDEX IF NOT EXISTS idx_reward_evidence_reward ON reward_evidence(reward_id)")
+            self.connection.execute("""CREATE TABLE IF NOT EXISTS wallet_history_scan (
+                network TEXT NOT NULL, wallet_name TEXT NOT NULL, next_skip INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'UNAVAILABLE', pages_scanned INTEGER NOT NULL DEFAULT 0,
+                head_fingerprint TEXT, updated_at TEXT NOT NULL,
+                PRIMARY KEY(network, wallet_name))""")
             self.connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
             self.connection.commit()
         except Exception:
