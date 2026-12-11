@@ -24,11 +24,22 @@ tar -xzf GhostNode-Tools-v0.3.2.tar.gz -C "$HOME/ghostnode-tools" --strip-compon
 cd "$HOME/ghostnode-tools"
 python3.11 -m venv .venv
 . .venv/bin/activate
-python -m pip install --require-hashes -r requirements.lock
+env -u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL \
+  PIP_CONFIG_FILE=/dev/null \
+  python -m pip install --no-cache-dir \
+  --index-url https://pypi.org/simple \
+  --require-hashes -r requirements.lock
 python -m pip install --no-build-isolation --no-deps -e .
 python -m pip check
 python -m pytest -q
 ```
+
+On Raspberry Pi, pip may be configured with piwheels as an additional
+package index. `--index-url` alone does not remove that extra index. The
+command above disables inherited pip configuration and index environment
+variables for this invocation, selects PyPI explicitly, and keeps SHA256
+verification enabled. Do not copy unknown wheel hashes into the lock file
+or bypass `--require-hashes`.
 
 The checksum file must come from the same trusted release channel as the
 archive. Do not invent or skip hashes. No command above uses `sudo` or changes
