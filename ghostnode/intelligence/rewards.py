@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
+from datetime import datetime, timezone
 from enum import StrEnum
 from typing import Any
 
@@ -210,6 +211,17 @@ def maturity_depth_from_core() -> int:
     return COINBASE_MATURITY
 
 
+def _event_time(block: dict[str, Any]) -> str | None:
+    """Normalize a canonical block timestamp without substituting ingestion time."""
+    value = block.get("time")
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    try:
+        return datetime.fromtimestamp(value, timezone.utc).isoformat(timespec="seconds")
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
 def identify_reward(block: dict[str, Any], wallet_entries: list[dict[str, Any]],
                     maturity_depth: int | None) -> RewardMatch | None:
     """Match only a wallet-owned stake entry; never infer ownership from block totals."""
@@ -278,17 +290,20 @@ def _track_reward_in_transaction(db: IntelligenceDB, block: dict[str, Any],
             """INSERT INTO staking_rewards
             (event_id,network,block_hash,coinstake_txid,wallet_name,vout,wallet_reward_atomic,
              stake_reward_atomic,block_reward_atomic,treasury_reward_atomic,gvr_reward_atomic,
-             maturity_height,matured_at,spent_status,status,data_completeness,source_rpc,created_at,updated_at)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+             maturity_height,matured_at,spent_status,status,data_completeness,source_rpc,event_time,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(event_id) DO UPDATE SET status=excluded.status,
              wallet_reward_atomic=excluded.wallet_reward_atomic,
-             data_completeness=excluded.data_completeness,updated_at=excluded.updated_at""",
+             data_completeness=excluded.data_completeness,
+             event_time=COALESCE(staking_rewards.event_time,excluded.event_time),
+             updated_at=excluded.updated_at""",
         (event["id"], "main", match.block_hash, match.txid, wallet_name, match.vout,
          wallet_amount, _atomic(block.get("stakereward")), _atomic(block.get("blockreward")),
          _atomic(block.get("treasuryreward")), _atomic(block.get("gvrreward")),
          match.block_height + maturity_depth if match.block_height is not None and maturity_depth else None,
          now if status == RewardStatus.MATURED else None, "UNKNOWN", status.value,
-         completeness.value, block.get("reward_source", "getblock+listtransactions+attribution"), now, now),
+         completeness.value, block.get("reward_source", "getblock+listtransactions+attribution"),
+         _event_time(block), now, now),
     )
     reward_row = db.connection.execute("SELECT id FROM staking_rewards WHERE event_id=?", (event["id"],)).fetchone()
     if reward_row is None:

@@ -44,7 +44,9 @@ stored.
 - snapshots: every 15 minutes;
 - block scan: every 60 seconds;
 - the first run records a `BASELINE` at the current tip and does not backfill
-  historical blocks; subsequent catch-up starts at `chain_state.last_scanned_height + 1`;
+  historical blocks; a separate wallet-history worker starts a bounded recovery
+  scan on first initialization and for existing databases; subsequent block
+  catch-up starts at `chain_state.last_scanned_height + 1`;
 - catch-up is bounded by the caller's batch policy and never advances
   `chain_state` past a block whose reward transaction history could not be read;
 - each reward separates lifecycle (`MATURED`, `IMMATURE`, etc.) from economic
@@ -107,3 +109,31 @@ bounded `--once` create the initial baseline; enabling the continuous service
 is a distinct later decision. Never infer historical staking rewards from
 the initial snapshot. Private production environments, runtime data, logs,
 backups and Donations extensions remain outside the public source tree.
+
+Historical recovery reads paged `listtransactions` wallet entries marked
+`stake` and verifies candidates against the active block hash and coinstake
+TXID. `COMPLETE` means the collector enumerated the history currently available
+through the wallet RPC; it does not mean Ghost Core rescanned the wallet from
+chain genesis. It stores a separate `wallet_history_scan` checkpoint and
+minimal TXID/blockhash/height context for spent prevouts in private SQLite.
+Each cycle has a fixed RPC budget. An unchanged completed history uses one
+bounded head-page RPC and performs no SQLite writes. A full history validation
+is repeated every 24 hours to detect older reorgs. Page-window changes restart
+the offset scan, and the 20,000-entry cap or RPC/evidence failure never reports
+completion. Historical rewards enter confirmed income only when prevout and
+wallet-output evidence provide complete principal/reward attribution and the
+reward has matured. `amount` alone is never treated as income. Orphaned
+candidates are excluded from income and can downgrade a previously recovered
+reward. Checkpoint reads are read-only; any schema initialization or migration
+runs under the shared SQLite writer lock. The history worker does not take the
+long-lived instance lock or change `chain_state`, so block scanning and staking
+snapshots keep their independent schedules.
+
+When a bounded RPC budget expires in the middle of a wallet-history page, the
+private checkpoint stores the next entry index as well as the page offset.
+Completed candidates in that page are not reprocessed on the next cycle. A
+changed page-head fingerprint resets the offset and entry cursor so newly
+arriving wallet transactions cannot leave gaps. Verified rewards retain the
+canonical block timestamp in `event_time`; `created_at` remains the original
+first-ingestion timestamp. Reward timelines and date filters use `event_time`,
+falling back to `created_at` only for older records without block-time data.

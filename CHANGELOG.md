@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- Added bounded, resumable historical wallet staking recovery with an
+  independent SQLite checkpoint and strict principal/reward evidence rules.
+- Avoided replaying unchanged completed wallet history, retained periodic
+  reorg validation, and persisted verified cross-page prevout context.
+- Serialized historical schema initialization and migration with the shared
+  collector writer lock.
+- Kept historical recovery independent from block cursor state and snapshots.
+- Added offline coverage for empty history, pagination restart, RPC failures,
+  and changing wallet-history page windows.
+- Persisted an intra-page wallet-history cursor so RPC-budget exhaustion resumes
+  at the unprocessed candidate without replaying completed entries.
+- Kept verified block event time separate from first-ingestion time and used it
+  for historical reward timelines and date filtering.
+
 ## 0.3.2
 
 - Corrected Ghost-specific PoS block detection and exact atomic-unit reward
