@@ -172,6 +172,31 @@ def test_orphaned_stake_is_not_added_to_confirmed_income(tmp_path):
         assert db.connection.execute("SELECT count(*) FROM staking_rewards").fetchone()[0] == 0
 
 
+def test_missing_prevout_evidence_keeps_history_scan_partial(tmp_path):
+    fixture = json.loads((Path(__file__).parent / "fixtures/ghost_pos_block_1665404.json").read_text())
+    entry = {"txid": fixture["tx"][0]["txid"], "blockhash": fixture["hash"],
+             "category": "stake", "amount": "1003.18839195", "vout": 1,
+             "confirmations": 1000, "blockheight": fixture["height"]}
+
+    def rpc(method, args):
+        if method == "listtransactions":
+            return [entry], None
+        if method == "getblockhash":
+            return fixture["hash"], None
+        if method == "getblock":
+            return fixture, None
+        return None, "historical prevout unavailable"
+
+    result = recover_wallet_history(str(tmp_path / "history.sqlite3"), rpc)
+
+    assert result["status"] == "PARTIAL"
+    assert result["unresolved_candidates"] == 1
+    with IntelligenceDB(tmp_path / "history.sqlite3") as db:
+        checkpoint = db.connection.execute("SELECT status,unresolved_count FROM wallet_history_scan").fetchone()
+        assert tuple(checkpoint) == ("PARTIAL", 1)
+        assert db.connection.execute("SELECT count(*) FROM staking_rewards").fetchone()[0] == 0
+
+
 def test_rpc_budget_exhaustion_preserves_page_cursor_and_never_completes(tmp_path):
     entry = {"txid": "1" * 64, "blockhash": "2" * 64,
              "category": "stake", "amount": "10", "vout": 1,

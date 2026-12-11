@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from decimal import Decimal
 from typing import Any, Callable
 
 from ghostnode.intelligence.collectors import (
@@ -52,14 +53,19 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
         skip = int(row["next_skip"]) if row else 0
         old_head = row["head_fingerprint"] if row else None
         prior_pages = int(row["pages_scanned"]) if row else 0
+        unresolved_count = int(row["unresolved_count"]) if row else 0
+        if row and not skip and row["status"] == "PARTIAL":
+            unresolved_count = 0
     head, error = bounded_rpc("listtransactions", ["*", TRANSACTION_PAGE_SIZE, 0])
     if error or not isinstance(head, list):
-        _save_checkpoint(path, network, wallet_name, skip, "UNAVAILABLE", prior_pages, old_head, lock_path)
+        _save_checkpoint(path, network, wallet_name, skip, "UNAVAILABLE", prior_pages,
+                         old_head, unresolved_count, lock_path)
         return {"status": "UNAVAILABLE", "pages": 0}
     fingerprint = _fingerprint(head)
     if skip and old_head and fingerprint != old_head:
         skip = 0
         prior_pages = 0
+        unresolved_count = 0
     if skip >= MAX_TRANSACTION_PAGES * TRANSACTION_PAGE_SIZE:
         return {"status": "PARTIAL", "pages": 0, "processed": 0,
                 "rpc_calls": calls, "limit_reached": True}
@@ -71,10 +77,12 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
             entries, error = bounded_rpc("listtransactions", ["*", TRANSACTION_PAGE_SIZE, skip])
         if error or not isinstance(entries, list):
             state = "PARTIAL" if error == "RPC_BUDGET_EXHAUSTED" else "UNAVAILABLE"
-            _save_checkpoint(path, network, wallet_name, skip, state, prior_pages + pages, fingerprint, lock_path)
+            _save_checkpoint(path, network, wallet_name, skip, state, prior_pages + pages,
+                             fingerprint, unresolved_count, lock_path)
             return {"status": state, "pages": pages, "processed": processed, "rpc_calls": calls}
         page_end = len(entries) < TRANSACTION_PAGE_SIZE
         blockhash_cache: dict[int, str] = {}
+        page_unresolved = 0
         # Candidate hints are validated against the active canonical block and
         # the coinstake transaction before reward attribution is attempted.
         for entry in entries:
@@ -86,6 +94,10 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
             height = entry.get("blockheight", entry.get("height"))
             txid, claimed_hash = entry.get("txid"), entry.get("blockhash")
             if not isinstance(height, int) or isinstance(height, bool) or height < 0:
+                page_unresolved += 1
+                continue
+            if not isinstance(txid, str) or not isinstance(claimed_hash, str):
+                page_unresolved += 1
                 continue
             canonical_hash, hash_error = bounded_rpc("getblockhash", [height])
             if hash_error == "RPC_BUDGET_EXHAUSTED":
@@ -94,11 +106,14 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
             if hash_error or canonical_hash != claimed_hash:
                 if not hash_error and canonical_hash != claimed_hash:
                     _mark_orphaned(path, network, wallet_name, txid, lock_path)
+                elif hash_error:
+                    page_unresolved += 1
                 continue
             block = _get_block(bounded_rpc, height)
             if exhausted:
                 break
             if not block or block.get("hash") != canonical_hash:
+                page_unresolved += 1
                 continue
             txs = block.get("tx")
             coinstake = txs[0] if isinstance(txs, list) and txs else None
@@ -106,6 +121,12 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
                 _mark_orphaned(path, network, wallet_name, txid, lock_path)
                 continue
             index = build_verified_history_index(entries, bounded_rpc, blockhash_cache)
+            matching_entries = [item for item in entries if isinstance(item, dict)
+                                and item.get("txid") == txid and item.get("blockhash") == claimed_hash
+                                and item.get("category") == "stake"]
+            if len(matching_entries) != 1:
+                page_unresolved += 1
+                continue
             reward_block = {key: block[key] for key in
                             ("stakereward", "blockreward", "treasuryreward", "gvrreward") if key in block}
             reward_block.update({"hash": canonical_hash, "height": height, "coinstake": txid,
@@ -117,33 +138,49 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
             # Never pass the wallet's amount field as income. Only the
             # complete prevout/output attribution path can create a reward.
             if attribution.completeness is not DataCompleteness.COMPLETE or attribution.wallet_reward_atomic is None:
+                page_unresolved += 1
+                continue
+            candidate = matching_entries[0]
+            vout = candidate.get("vout")
+            if not isinstance(vout, int) or isinstance(vout, bool) or vout < 0:
+                page_unresolved += 1
                 continue
             reward_block.update(normalized.as_v2_fields())
+            verified_entry = dict(candidate)
+            verified_entry["reward"] = str(Decimal(attribution.wallet_reward_atomic) / Decimal(100_000_000))
             with CollectorLock(lock_path or path + ".lock", blocking=True):
                 with IntelligenceDB(path) as db:
                     db.connection.execute("BEGIN IMMEDIATE")
                     try:
-                        _track_reward_in_transaction(db, reward_block, entries, wallet_name,
-                                                     maturity_depth or maturity_depth_from_core())
+                        tracked = _track_reward_in_transaction(
+                            db, reward_block, [verified_entry], wallet_name,
+                            maturity_depth or maturity_depth_from_core(),
+                        )
+                        if tracked is RewardStatus.UNVERIFIED:
+                            page_unresolved += 1
                         db.connection.commit()
                     except Exception:
                         db.connection.rollback()
                         raise
             processed += 1
         if exhausted:
-            _save_checkpoint(path, network, wallet_name, skip, "PARTIAL", prior_pages + pages, fingerprint, lock_path)
+            _save_checkpoint(path, network, wallet_name, skip, "PARTIAL", prior_pages + pages,
+                             fingerprint, unresolved_count, lock_path)
             return {"status": "PARTIAL", "pages": pages, "processed": processed, "rpc_calls": calls}
         pages += 1
+        unresolved_count += page_unresolved
         new_skip = skip + len(entries)
-        status = "COMPLETE" if page_end else "PARTIAL"
+        status = "COMPLETE" if page_end and unresolved_count == 0 else "PARTIAL"
         _save_checkpoint(path, network, wallet_name, 0 if page_end else new_skip,
-                         status, 0 if page_end else prior_pages + pages, fingerprint, lock_path)
+                         status, 0 if page_end and unresolved_count == 0 else prior_pages + pages,
+                         fingerprint, unresolved_count, lock_path)
         if page_end:
-            return {"status": "COMPLETE", "pages": pages, "processed": processed, "rpc_calls": calls}
+            return {"status": status, "pages": pages, "processed": processed,
+                    "rpc_calls": calls, "unresolved_candidates": unresolved_count}
         skip = new_skip
         if skip >= MAX_TRANSACTION_PAGES * TRANSACTION_PAGE_SIZE:
             _save_checkpoint(path, network, wallet_name, skip, "PARTIAL",
-                             prior_pages + pages, fingerprint, lock_path)
+                             prior_pages + pages, fingerprint, unresolved_count, lock_path)
             return {"status": "PARTIAL", "pages": pages, "processed": processed,
                     "rpc_calls": calls, "limit_reached": True}
         head = None
@@ -158,15 +195,15 @@ def _fingerprint(entries: list[Any]) -> str:
 
 def _save_checkpoint(path: str, network: str, wallet_name: str, skip: int,
                      status: str, pages: int, fingerprint: str | None,
-                     lock_path: str | None) -> None:
+                     unresolved_count: int, lock_path: str | None) -> None:
     with CollectorLock(lock_path or path + ".lock", blocking=True):
         with IntelligenceDB(path) as db:
             db.connection.execute(
-                "INSERT INTO wallet_history_scan(network,wallet_name,next_skip,status,pages_scanned,head_fingerprint,updated_at) "
-                "VALUES(?,?,?,?,?,?,?) ON CONFLICT(network,wallet_name) DO UPDATE SET "
+                "INSERT INTO wallet_history_scan(network,wallet_name,next_skip,status,pages_scanned,head_fingerprint,unresolved_count,updated_at) "
+                "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(network,wallet_name) DO UPDATE SET "
                 "next_skip=excluded.next_skip,status=excluded.status,pages_scanned=excluded.pages_scanned,"
-                "head_fingerprint=excluded.head_fingerprint,updated_at=excluded.updated_at",
-                (network, wallet_name, skip, status, pages, fingerprint, utc_now()),
+                "head_fingerprint=excluded.head_fingerprint,unresolved_count=excluded.unresolved_count,updated_at=excluded.updated_at",
+                (network, wallet_name, skip, status, pages, fingerprint, unresolved_count, utc_now()),
             )
             db.connection.commit()
 
