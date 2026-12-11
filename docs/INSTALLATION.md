@@ -200,11 +200,17 @@ sudo systemd-analyze verify \
   /etc/systemd/system/ghostnode-intelligence-collector@.service
 ```
 
-The templates use the service-user instance name, for example
-`ghostnode-dashboard@etcmc.service`, and expect the application at
-`%h/ghostnode-tools`. Configure the private environment file and data path for
-the chosen user before enabling a service. Do not copy production units or
-credentials into the repository.
+The dashboard template is a **system-level** unit with `User=%i` and assumes
+the service account uses a conventional Debian home directory at `/home/%i`.
+In system-level units, `%h` expands to the system manager's home directory
+(usually `/root`), **not** to the account specified in `User=`. For example,
+`ghostnode-dashboard@operator.service` expects the application under
+`/home/operator/ghostnode-tools` and private environment settings under
+`/home/operator/.config/ghostnode-tools/operator.env`. Confirm the actual
+home directory with `getent passwd operator` and validate the instance unit
+with `systemd-analyze verify ghostnode-dashboard@operator.service` before
+starting it. Keep private configuration and production data outside Git.
+
 
 ## Troubleshooting
 
