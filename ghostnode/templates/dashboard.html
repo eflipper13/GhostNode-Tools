@@ -258,8 +258,8 @@
     if (['overview','collector','history'].includes(name) && (!payload.data || typeof payload.data!=='object' || Array.isArray(payload.data))) return 'UNAVAILABLE';
     if (['performance','rewards','blocks'].includes(name) && !Array.isArray(payload.data)) return 'UNAVAILABLE';
     if (['performance','rewards','blocks'].includes(name) && payload.data.some(record=>!record || typeof record!=='object' || Array.isArray(record))) return 'UNAVAILABLE';
-    if (name==='performance' && (!payload.series || typeof payload.series!=='object' || Array.isArray(payload.series))) return 'UNAVAILABLE';
     if (status==='NOT STARTED') return 'EMPTY';
+    if (name==='performance' && (!payload.series || typeof payload.series!=='object' || Array.isArray(payload.series))) return 'UNAVAILABLE';
     if (['PARTIAL','WARN'].includes(status)) return 'PARTIAL';
     if (!['OK','COMPLETE','BASELINE ESTABLISHED','RUNNING','READY','MATURED'].includes(status)) return 'UNAVAILABLE';
     if (['performance','rewards','blocks'].includes(name) && Array.isArray(payload.data) && payload.data.length===0) return 'EMPTY';

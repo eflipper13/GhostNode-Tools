@@ -188,6 +188,7 @@ def test_dashboard_states_are_explicit_and_stale_values_are_marked():
     assert "The latest status request failed. Displayed values are from" in script
     assert "if (!status || ['ERROR','UNKNOWN','UNAVAILABLE'].includes(status)) return 'UNAVAILABLE'" in script
     assert "status==='NOT STARTED'" in script
+    assert script.index("if (status==='NOT STARTED') return 'EMPTY'") < script.index("if (name==='performance' && (!payload.series")
 
 
 def test_dashboard_refresh_is_bounded_and_period_filter_refreshes_only_performance():
@@ -205,6 +206,10 @@ def test_dashboard_refresh_is_bounded_and_period_filter_refreshes_only_performan
     assert "if (refreshPromise) { await refreshPromise; return refreshSelectedPerformance(); }" in script
     assert "tab.addEventListener('click', () => activateTab(tab))" in script
     assert "fetch(" not in script[script.index("function activateTab"):script.index("function renderGlobalAlerts")]
+    assert "const names=Object.keys(endpointPaths), paths=['/api/status',...names.map(name=>endpointPaths[name]())]" in script
+    endpoint_block = re.search(r"const endpointPaths = \{(.*?)\n  \};", script, re.S)
+    assert endpoint_block is not None
+    assert len(re.findall(r"^\s+[a-z]+: \(\) =>", endpoint_block.group(1), re.M)) == 6
 
 
 def test_dashboard_keeps_partial_rewards_alerts_atomic_format_and_primary_locations():
