@@ -24,7 +24,7 @@ python -m pip install -e . --no-deps
 python -m pip install -r requirements-browser.txt
 PLAYWRIGHT_BROWSERS_PATH="$PWD/.playwright-browsers" python -m playwright install --with-deps --only-shell chromium
 PLAYWRIGHT_BROWSERS_PATH="$PWD/.playwright-browsers" python -m pytest -q tests/browser/test_dashboard_playwright.py
-PLAYWRIGHT_BROWSERS_PATH="$PWD/.playwright-browsers" python -m pytest -q
+GNT_QA_SKIP_BROWSER=1 python -m pytest -q
 ```
 
 The install command downloads only Chromium's headless shell. Browser system
@@ -39,10 +39,13 @@ module; CI does not set this opt-out.
 `.github/workflows/ci.yml` runs on `ubuntu-24.04-arm`, installs the isolated
 Playwright dependency, installs the pinned Chromium headless shell and system
 packages in the ephemeral runner, runs the focused browser suite, performs a
-deliberate tablist-regression probe, and then runs full pytest and repository
-validation. The job has a 20-minute limit and a 30-second browser download
-connection timeout. Failure screenshots and traces upload as a seven-day
-artifact named `playwright-browser-failure-artifacts`.
+deliberate tablist-regression probe, and then runs the full application pytest
+suite with only the already completed browser module skipped. The browser suite
+runs in its own pytest process so Playwright's synchronous event loop cannot
+interfere with the existing AnyIO test runners. The job has a 20-minute limit
+and a 30-second browser download connection timeout. Failure screenshots and
+traces upload as a seven-day artifact named
+`playwright-browser-failure-artifacts`.
 
 ## Coverage
 
