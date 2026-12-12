@@ -140,15 +140,15 @@ tunnel remains the preferred option.
 There is no persistent cache yet, so avoid opening many dashboard clients at
 once on a constrained node.
 
-## Staking Intelligence collector (local/test use)
+## Staking Intelligence collector
 
 The runner is available as `python -m ghostnode collector`. It uses one shared
 process lock, a 60-second bounded block scan and a 15-minute snapshot schedule.
 `--check` performs only the read-only RPC preflight and does not open or create
 the SQLite database. `--once` runs one snapshot and one bounded scanner batch.
-The public release provides the runner and unit templates; installing or
-enabling a systemd service remains an explicit operator action. A production
-deployment may use a private unit and private environment outside this tree.
+The public release provides the runner and systemd templates; installing or
+enabling a systemd service remains an explicit operator action. Runtime
+configuration and SQLite data remain private and outside this source tree.
 
 Staking Intelligence calculates wallet share and statistical probabilities from
 the node's current `expectedtime`. These are estimates, not guarantees or APY.
@@ -161,6 +161,9 @@ is never reported as full coverage. Only `MATURED` + `COMPLETE` rewards enter
 confirmed income. Missing or ambiguous evidence remains `PARTIAL`, `UNKNOWN`
 or `UNVERIFIED`, and unavailable network-wide reward components remain `NULL`.
 No synthetic history is generated.
+The dashboard reports this wallet-RPC indexing checkpoint separately from
+live block scanning and staking snapshots. Its page cursor is an operational
+indicator, not a percentage of all historical blockchain activity.
 
 ## systemd deployment (manual)
 

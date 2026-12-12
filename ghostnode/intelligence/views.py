@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from ghostnode.intelligence.collectors import MAX_TRANSACTION_PAGES, TRANSACTION_PAGE_SIZE
 from ghostnode.intelligence.db import IntelligenceDB
 from ghostnode.intelligence.rewards import financial_summary
 from ghostnode.presentation import active_label, format_block_time, pos_label, short_hash
@@ -207,4 +208,55 @@ def collector(path: str | Path) -> dict[str, Any]:
                 "sqlite_integrity": db.connection.execute("PRAGMA integrity_check").fetchone()[0],
             }}
     except (sqlite3.Error, OSError):
+        return _error()
+
+
+def history_progress(path: str | Path, network: str = "main",
+                     wallet_name: str = "ghostmain") -> dict[str, Any]:
+    coverage_note = (
+        "Coverage is limited to staking entries exposed by wallet RPC pagination; "
+        "it does not represent a full historical blockchain scan."
+    )
+    empty_data = {
+        "status": "NOT STARTED", "updated_at": None, "pages_scanned": 0,
+        "next_skip": 0, "entry_cursor": 0, "unresolved_count": 0,
+        "limit_reached": False, "coverage_note": coverage_note,
+    }
+    target = Path(path).expanduser()
+    if not target.exists():
+        return {"status": "NOT STARTED", "data": empty_data}
+    try:
+        with _db(target) as db:
+            table = db.connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='wallet_history_scan'"
+            ).fetchone()
+            if not table:
+                return {"status": "NOT STARTED", "data": empty_data}
+            columns = {row[1] for row in db.connection.execute(
+                "PRAGMA table_info(wallet_history_scan)"
+            )}
+            required = {"network", "wallet_name", "status", "updated_at"}
+            if not required <= columns:
+                return _error()
+            row = db.connection.execute(
+                "SELECT * FROM wallet_history_scan WHERE network=? AND wallet_name=?",
+                (network, wallet_name),
+            ).fetchone()
+            if row is None:
+                return {"status": "NOT STARTED", "data": empty_data}
+            state = row["status"] if row["status"] in {"COMPLETE", "PARTIAL", "UNAVAILABLE"} else "UNKNOWN"
+            next_skip = int(row["next_skip"]) if "next_skip" in columns else 0
+            data = {
+                "status": state,
+                "updated_at": row["updated_at"],
+                "pages_scanned": (int(row["pages_scanned"])
+                                  if state != "COMPLETE" and "pages_scanned" in columns else None),
+                "next_skip": next_skip,
+                "entry_cursor": int(row["entry_cursor"]) if "entry_cursor" in columns else 0,
+                "unresolved_count": int(row["unresolved_count"]) if "unresolved_count" in columns else 0,
+                "limit_reached": state == "PARTIAL" and next_skip >= MAX_TRANSACTION_PAGES * TRANSACTION_PAGE_SIZE,
+                "coverage_note": coverage_note,
+            }
+            return {"status": state, "data": data}
+    except (sqlite3.Error, OSError, TypeError, ValueError):
         return _error()

@@ -18,7 +18,7 @@ async def test_intelligence_endpoints_empty_database(monkeypatch, tmp_path):
     monkeypatch.setattr(web, "_intelligence_path", lambda: tmp_path / "missing.sqlite3")
     client = httpx.AsyncClient(transport=httpx.ASGITransport(app=web.create_app(Config())), base_url="http://test")
     async with client:
-        for endpoint in ("overview", "performance", "rewards", "blocks", "collector"):
+        for endpoint in ("overview", "performance", "rewards", "blocks", "collector", "history"):
             response = await client.get(f"/api/intelligence/{endpoint}")
             assert response.status_code == 200
             assert response.json()["status"] in {"NOT STARTED", "OK"}
@@ -49,6 +49,115 @@ def test_collector_api_reports_baseline_status(tmp_path):
         db.connection.commit()
     result = collector(path)
     assert result["collector_status"] == "BASELINE_ESTABLISHED"
+
+
+def test_history_progress_missing_database_and_checkpoint_are_not_started(tmp_path):
+    import sqlite3
+
+    from ghostnode.intelligence.views import history_progress
+
+    missing = history_progress(tmp_path / "missing.sqlite3")
+    assert missing["status"] == "NOT STARTED"
+    assert missing["data"]["coverage_note"].startswith("Coverage is limited to staking entries")
+
+    path = tmp_path / "without-history-checkpoint.sqlite3"
+    with sqlite3.connect(path) as connection:
+        connection.execute("CREATE TABLE unrelated(value TEXT)")
+    before = path.stat().st_mtime_ns
+    result = history_progress(path)
+    assert result["status"] == "NOT STARTED"
+    assert path.stat().st_mtime_ns == before
+    with sqlite3.connect(path) as connection:
+        assert connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE name='wallet_history_scan'"
+        ).fetchone() is None
+
+
+@pytest.mark.parametrize("scan_status", ["COMPLETE", "PARTIAL", "UNAVAILABLE"])
+def test_history_progress_exposes_checkpoint_states_without_claiming_full_chain_coverage(tmp_path, scan_status):
+    from ghostnode.intelligence.collectors import MAX_TRANSACTION_PAGES, TRANSACTION_PAGE_SIZE
+    from ghostnode.intelligence.views import history_progress
+
+    path = tmp_path / f"history-{scan_status}.sqlite3"
+    with IntelligenceDB(path) as db:
+        next_skip = (MAX_TRANSACTION_PAGES * TRANSACTION_PAGE_SIZE
+                     if scan_status == "PARTIAL" else 2000)
+        db.connection.execute(
+            """INSERT INTO wallet_history_scan
+               (network,wallet_name,next_skip,status,pages_scanned,head_fingerprint,
+                unresolved_count,entry_cursor,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?)""",
+            ("main", "ghostmain", next_skip, scan_status, 4, "fingerprint",
+             2 if scan_status == "PARTIAL" else 0,
+             7 if scan_status == "PARTIAL" else 0,
+             "2026-12-12T10:00:00+00:00"),
+        )
+        db.connection.commit()
+
+    result = history_progress(path)
+    assert result["status"] == scan_status
+    assert result["data"]["updated_at"] == "2026-12-12T10:00:00+00:00"
+    assert result["data"]["pages_scanned"] == (None if scan_status == "COMPLETE" else 4)
+    assert result["data"]["entry_cursor"] == (7 if scan_status == "PARTIAL" else 0)
+    assert result["data"]["unresolved_count"] == (2 if scan_status == "PARTIAL" else 0)
+    assert result["data"]["limit_reached"] is (scan_status == "PARTIAL")
+    assert "full historical blockchain scan" in result["data"]["coverage_note"]
+    assert "percent" not in result["data"]
+
+
+@pytest.mark.anyio
+async def test_history_progress_api_returns_read_only_checkpoint(monkeypatch, tmp_path):
+    from ghostnode.intelligence.collectors import MAX_TRANSACTION_PAGES, TRANSACTION_PAGE_SIZE
+
+    path = tmp_path / "history-api.sqlite3"
+    with IntelligenceDB(path) as db:
+        db.connection.execute(
+            """INSERT INTO wallet_history_scan
+               (network,wallet_name,next_skip,status,pages_scanned,head_fingerprint,
+                unresolved_count,entry_cursor,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?)""",
+            ("main", "custom-wallet", MAX_TRANSACTION_PAGES * TRANSACTION_PAGE_SIZE,
+             "PARTIAL", 20, "fingerprint", 1, 0, "2026-12-12T10:00:00+00:00"),
+        )
+        db.connection.commit()
+    monkeypatch.setattr(web, "_intelligence_path", lambda: path)
+    before = path.stat().st_mtime_ns
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=web.create_app(Config(wallet_name="custom-wallet"))), base_url="http://test")
+    async with client:
+        response = await client.get("/api/intelligence/history")
+    assert response.status_code == 200
+    assert response.json()["status"] == "PARTIAL"
+    assert response.json()["data"]["limit_reached"] is True
+    assert path.stat().st_mtime_ns == before
+
+
+@pytest.mark.anyio
+async def test_reward_api_keeps_historical_event_time_separate_from_record_time(monkeypatch, tmp_path):
+    path = tmp_path / "reward-times.sqlite3"
+    with IntelligenceDB(path) as db:
+        db.connection.execute(
+            """INSERT INTO staking_events(event_key,network,event_type,status,detected_at)
+               VALUES(?,?,?,?,?)""",
+            ("historical-reward", "main", "staking_reward", "MATURED", "2026-12-12T10:00:00+00:00"),
+        )
+        event_id = db.connection.execute("SELECT last_insert_rowid()").fetchone()[0]
+        db.connection.execute(
+            """INSERT INTO staking_rewards
+               (event_id,network,block_hash,coinstake_txid,wallet_name,wallet_reward_atomic,
+                spent_status,status,data_completeness,source_rpc,event_time,created_at,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (event_id, "main", "block", "tx", "ghostmain", 40, "UNKNOWN", "MATURED",
+             "COMPLETE", "fixture", "2026-11-15T06:13:36+00:00",
+             "2026-12-12T10:00:00+00:00", "2026-12-12T10:00:00+00:00"),
+        )
+        db.connection.commit()
+    monkeypatch.setattr(web, "_intelligence_path", lambda: path)
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=web.create_app(Config())), base_url="http://test")
+    async with client:
+        response = await client.get("/api/intelligence/rewards")
+    record = response.json()["data"][0]
+    assert record["event_time"] == "2026-11-15T06:13:36+00:00"
+    assert record["created_at"] == "2026-12-12T10:00:00+00:00"
 
 
 @pytest.mark.anyio
@@ -123,7 +232,7 @@ def test_read_only_view_does_not_migrate_or_write(tmp_path):
 
 def test_template_contains_intelligence_views():
     template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
-    for marker in ("Performance", "Rewards", "Chain Monitoring", "Collector", "TX", "/api/intelligence/overview", "NOT STARTED", "24h", "7d", "30d", "90d", "ALL", "selectedPeriod", "Completeness", "Block reward", "Treasury", "GVR", "source_rpc"):
+    for marker in ("Performance", "Rewards", "Chain Monitoring", "Collector", "Historical Wallet Indexing", "Completed pages in current scan", "TX", "/api/intelligence/overview", "/api/intelligence/history", "NOT STARTED", "24h", "7d", "30d", "90d", "ALL", "selectedPeriod", "Completeness", "Reward time", "Recorded at", "render:r=>localDate(r.event_time)", "render:r=>localDate(r.created_at)", "Block reward", "Treasury", "GVR", "source_rpc"):
         assert marker in template
 
 
