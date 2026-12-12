@@ -112,13 +112,23 @@ that token, so `token_required` needs a client or proxy that can add the header.
 For direct browser access, explicitly choose `trusted_lan` after reviewing its
 read-only data exposure; otherwise keep localhost mode and use an SSH tunnel.
 
-The dashboard uses Overview, Staking, History and System tabs. Critical alerts
-and API errors remain visible across tabs; large histories scroll inside their
-panels on desktop, while narrow screens can scroll the page. Wallet readiness
-is read-only and shown separately from node health; no wallet-management
-actions are exposed. The dashboard refreshes every 30 seconds and has a manual
-refresh control. Wallet and staking collection only uses read-only RPC calls;
-it never loads, unlocks or transacts with a wallet.
+The dashboard uses Overview, Staking, History and System tabs. Overview
+summarizes node, synchronization, staking readiness and collector health;
+wallet balances and staking metrics live in Staking, historical records and
+indexing coverage in History, and host/network diagnostics in System. Large
+histories scroll inside their panels on desktop, while narrow screens can
+scroll the page.
+
+Each Intelligence API panel refreshes independently. A failed refresh keeps
+the last successful response visible with an explicit stale timestamp; a panel
+with no prior response shows `UNAVAILABLE`. Empty and partial results are
+identified separately, and warnings for collector failures and incomplete
+rewards remain visible across tabs. Full refreshes have an eight-second
+per-request timeout and do not overlap. Changing the History range refreshes
+only performance data. Wallet readiness is read-only and shown separately
+from node health; no wallet-management actions are exposed. Wallet and staking
+collection uses read-only RPC calls and never loads, unlocks or transacts with
+a wallet.
 
 Wallet setup guidance covers location uncertainty, encryption, passphrase
 security, offline backups, and recovery. It never copies or verifies wallet

@@ -7,6 +7,11 @@
   responsive mobile layout.
 - Kept node, Intelligence and incomplete-reward alerts visible across tabs
   while preserving existing read-only APIs and exact atomic-unit formatting.
+- Clarified the primary dashboard location for operational, staking, history,
+  and system information, removing repeated wallet/staking summary metrics.
+- Isolated Intelligence panel failures, labeled stale/empty/partial states,
+  bounded requests with timeouts, and limited History range changes to the
+  performance endpoint.
 - Clarified that direct browser access in token-required LAN mode needs a client
   or proxy that supplies the bearer header; documented the trusted-LAN tradeoff.
 - Added a read-only dashboard view of wallet-history indexing status, coverage
