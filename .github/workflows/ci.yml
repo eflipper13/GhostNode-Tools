@@ -7,6 +7,10 @@ on:
 jobs:
   test:
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/playwright-browsers
+      PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT: '30000'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -14,8 +18,44 @@ jobs:
           python-version: '3.13'
       - run: env -u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL PIP_CONFIG_FILE=/dev/null python -m pip install --no-cache-dir --index-url https://pypi.org/simple --require-hashes -r requirements.lock
       - run: env -u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL PIP_CONFIG_FILE=/dev/null python -m pip install --no-build-isolation --no-deps -e .
+      - name: Install isolated Playwright test dependency
+        run: env -u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL PIP_CONFIG_FILE=/dev/null python -m pip install --no-cache-dir --index-url https://pypi.org/simple -r requirements-browser.txt
+      - name: Install Playwright Linux runtime library
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libatomic1
+      - name: Install pinned Chromium headless shell
+        run: python -m playwright install --with-deps --only-shell chromium
+      - name: Run targeted Chromium browser tests
+        run: python -m pytest -q tests/browser/test_dashboard_playwright.py
+      - name: Confirm tab regression is detected
+        shell: bash
+        run: |
+          set +e
+          GNT_QA_INJECT_REGRESSION=remove-tablist python -m pytest -q tests/browser/test_dashboard_playwright.py::test_tabs_and_keyboard_navigation > "$RUNNER_TEMP/playwright-regression.log" 2>&1
+          result=$?
+          set -e
+          if [ "$result" -eq 0 ]; then
+            cat "$RUNNER_TEMP/playwright-regression.log"
+            echo 'The deliberate tablist regression was not detected.'
+            exit 1
+          fi
+          if ! grep -q '1 failed' "$RUNNER_TEMP/playwright-regression.log"; then
+            cat "$RUNNER_TEMP/playwright-regression.log"
+            echo 'The regression probe failed for an unexpected reason.'
+            exit 1
+          fi
+          echo 'The browser assertion rejected the deliberate missing-tablist regression as expected.'
       - run: python -m pytest -q
       - run: python -m compileall -q ghostnode scripts
       - run: git diff --check
       - name: reject local data artifacts
         run: python scripts/check_tracked_artifacts.py
+      - name: Upload Playwright failure screenshots and traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-browser-failure-artifacts
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

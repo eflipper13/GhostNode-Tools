@@ -407,20 +407,26 @@
     statusPhase='LOADING'; dashboardStatus.textContent='LOADING'; dashboardStatus.className='badge WARN';
     Object.keys(endpointStates).forEach(name=>{endpointStates[name]={...endpointStates[name],phase:'LOADING'};});
     renderIntelligence();
-    const names=Object.keys(endpointPaths), paths=['/api/status',...names.map(name=>endpointPaths[name]())];
-    const results=await Promise.allSettled(paths.map(path=>fetchJson(path)));
-    const status=results[0];
-    if (status.status==='fulfilled' && status.value && typeof status.value==='object') {
-      currentSnapshot=status.value;
-      statusPhase=String(currentSnapshot.status||'').toUpperCase()==='OK'?'OK':'PARTIAL';
-      statusSuccessfulAt=currentSnapshot.updated_at||new Date().toISOString(); render(currentSnapshot);
-    } else {
-      statusPhase=currentSnapshot?'STALE':'UNAVAILABLE';
-      dashboardStatus.textContent=statusPhase; dashboardStatus.className='badge WARN';
-      updated.textContent=`Last successful status ${localDate(statusSuccessfulAt)}`;
-    }
-    names.forEach((name,index)=>setEndpointResult(name,results[index+1]));
-    renderIntelligence();
+    const statusRequest=(async()=>{
+      try {
+        const snapshot=await fetchJson('/api/status');
+        currentSnapshot=snapshot;
+        statusPhase=String(currentSnapshot.status||'').toUpperCase()==='OK'?'OK':'PARTIAL';
+        statusSuccessfulAt=currentSnapshot.updated_at||new Date().toISOString();
+        render(currentSnapshot);
+      } catch (_) {
+        statusPhase=currentSnapshot?'STALE':'UNAVAILABLE';
+        dashboardStatus.textContent=statusPhase; dashboardStatus.className='badge WARN';
+        updated.textContent=`Last successful status ${localDate(statusSuccessfulAt)}`;
+        renderGlobalAlerts(currentSnapshot,endpointWarnings());
+      }
+    })();
+    const endpointRequests=Object.keys(endpointPaths).map(async name=>{
+      try { setEndpointResult(name,{status:'fulfilled',value:await fetchJson(endpointPaths[name]())}); }
+      catch (_) { setEndpointResult(name,{status:'rejected'}); }
+      renderIntelligence();
+    });
+    await Promise.allSettled([statusRequest,...endpointRequests]);
     const failed=Object.values(endpointStates).some(state=>['STALE','UNAVAILABLE','PARTIAL'].includes(state.phase));
     if (statusPhase==='STALE'||statusPhase==='UNAVAILABLE') { connection.textContent='Status unavailable · showing last successful data'; connection.className='connection error'; }
     else if (failed) { connection.textContent='Partial data · affected panels are marked'; connection.className='connection error'; }

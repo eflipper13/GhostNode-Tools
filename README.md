@@ -74,6 +74,11 @@ review, troubleshooting and safe updates, see
 Run tests with the Python 3.13 virtual environment created by the installation
 guide: `.venv/bin/python -m pytest -q`.
 
+Chromium browser tests use the isolated `requirements-browser.txt` QA dependency
+and a Playwright-pinned browser build. Run them only in a disposable ARM64 test
+environment, never on a production node. See
+[docs/BROWSER_QA.md](docs/BROWSER_QA.md) for local and CI instructions.
+
 ## Local dashboard
 
 Install dependencies in a local virtual environment only:
