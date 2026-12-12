@@ -209,7 +209,20 @@ def page(chromium_browser, dashboard_server, request):
     errors = []
     urls = []
     page.on("pageerror", lambda error: errors.append(f"page: {error}"))
-    page.on("console", lambda message: errors.append(f"console: {message.text}") if message.type == "error" else None)
+
+    def record_console_error(message):
+        if message.type != "error":
+            return
+        location = message.location.get("url", "")
+        expected_api_failure = (
+            "503 (Service Unavailable)" in message.text
+            and location.startswith(dashboard_server.url)
+            and any(urlsplit(location).path == ENDPOINTS[name] for name in dashboard_server.state.failures)
+        )
+        if not expected_api_failure:
+            errors.append(f"console: {message.text}")
+
+    page.on("console", record_console_error)
     page.on("request", lambda request: urls.append(request.url))
     page.browser_errors = errors
     page.browser_urls = urls
