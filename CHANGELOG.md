@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Removed unused dashboard formatting helpers that could invite approximate
+  floating-point formatting for Ghost amounts. Exact atomic-unit formatting
+  and displayed unconfirmed wallet balances remain unchanged.
 - Added isolated ARM64 Playwright Chromium dashboard tests for responsive
   layout, accessible tabs, alerts, exact rewards, independent API failures,
   stale-state recovery, and bounded refresh behavior.

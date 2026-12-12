@@ -164,25 +164,11 @@
       });
     return warnings;
   }
-  const label = value => String(value).replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
-  function display(value, key = '') {
-    if (value === null || value === undefined || value === '') return 'N/A';
-    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-    if (typeof value === 'number' && /bytes|memory|disk|space/i.test(key)) {
-      const units = ['B','KB','MB','GB','TB']; let amount = value, unit = 0;
-      while (Math.abs(amount) >= 1024 && unit < units.length - 1) { amount /= 1024; unit++; }
-      return `${amount.toFixed(unit ? 1 : 0)} ${units[unit]}`;
-    }
-    if (typeof value === 'number' && /percent|progress/i.test(key)) return `${(value <= 1 && /progress/i.test(key) ? value * 100 : value).toFixed(1)}%`;
-    if (typeof value === 'number' && /seconds|uptime/i.test(key)) return `${value.toLocaleString()} s`;
-    return String(value);
-  }
   const text = (value, fallback = 'N/A') => value === null || value === undefined || value === '' ? fallback : String(value);
   const percent = value => value === null || value === undefined ? 'N/A' : `${Number(value).toFixed(2)}%`;
   const progress = value => value === null || value === undefined ? 'N/A' : `${(value <= 1 ? value * 100 : value).toFixed(1)}%`;
   const bytes = value => { if (value === null || value === undefined) return 'N/A'; const units=['B','KB','MB','GB','TB']; let n=value,u=0; while(n>=1024&&u<units.length-1){n/=1024;u++;} return `${n.toFixed(u?1:0)} ${units[u]}`; };
   const seconds = value => { if (value === null || value === undefined) return 'N/A'; const d=Math.floor(value/86400), h=Math.floor(value%86400/3600), m=Math.floor(value%3600/60); return `${d}d ${h}h ${m}m`; };
-  const ghost = value => { if(value===null||value===undefined||value==='') return 'N/A'; const n=Number(value); if(!Number.isFinite(n)) return 'N/A'; return `${n.toLocaleString('pl-PL',{minimumFractionDigits:0,maximumFractionDigits:8})} GHOST`; };
   const expected = value => { if(value===null||value===undefined||!Number.isFinite(Number(value))) return 'N/A'; const n=Number(value); return `${(n/86400).toFixed(1)} days (${seconds(n)})`; };
   const atomicGhost = value => {
     if(value===null||value===undefined||value==='') return 'N/A';
