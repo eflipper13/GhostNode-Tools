@@ -180,7 +180,7 @@ def create_app(config: Config | None = None, clock: Callable[[], datetime] | Non
 
     @app.get("/api/intelligence/history")
     async def api_intelligence_history():
-        return intelligence_history_progress(_intelligence_path())
+        return intelligence_history_progress(_intelligence_path(), wallet_name=active_config.wallet_name)
 
     @app.get("/api/network/settings")
     async def api_network_settings():

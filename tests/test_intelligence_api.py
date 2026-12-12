@@ -116,13 +116,13 @@ async def test_history_progress_api_returns_read_only_checkpoint(monkeypatch, tm
                (network,wallet_name,next_skip,status,pages_scanned,head_fingerprint,
                 unresolved_count,entry_cursor,updated_at)
                VALUES(?,?,?,?,?,?,?,?,?)""",
-            ("main", "ghostmain", MAX_TRANSACTION_PAGES * TRANSACTION_PAGE_SIZE,
+            ("main", "custom-wallet", MAX_TRANSACTION_PAGES * TRANSACTION_PAGE_SIZE,
              "PARTIAL", 20, "fingerprint", 1, 0, "2026-12-12T10:00:00+00:00"),
         )
         db.connection.commit()
     monkeypatch.setattr(web, "_intelligence_path", lambda: path)
     before = path.stat().st_mtime_ns
-    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=web.create_app(Config())), base_url="http://test")
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=web.create_app(Config(wallet_name="custom-wallet"))), base_url="http://test")
     async with client:
         response = await client.get("/api/intelligence/history")
     assert response.status_code == 200
