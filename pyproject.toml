@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ghostnode-tools"
-version = "0.3.1"
+version = "0.3.3.dev0"
 description = "Read-only Ghost Core monitoring and local staking intelligence tools"
 license = { file = "LICENSE" }
 authors = [{ name = "eflipper13" }]
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 dependencies = [
   "click>=8.1,<9",
   "fastapi>=0.100,<1",

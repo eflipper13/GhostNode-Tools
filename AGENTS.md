@@ -68,9 +68,10 @@ Update only the affected source of truth. Use existing documents for detailed
 knowledge instead of duplicating it in agent instructions. Preserve historical
 documents and distinguish implementation from roadmap or proposal content.
 
-The public `v0.3.2` tag may have Python package metadata or a CLI version
-still reporting `0.3.1`, as described in `docs/INSTALLATION.md`. Do not silently
-change version numbers or infer that metadata mismatch is a source change.
+The published `v0.3.2` tag retains its historical Python package/CLI version
+`0.3.1`; unreleased source metadata is `0.3.3.dev0`. Keep `pyproject.toml` and
+`ghostnode.__version__` aligned, document intentional changes, and never
+silently change version numbers.
 
 ## Development workflow
 

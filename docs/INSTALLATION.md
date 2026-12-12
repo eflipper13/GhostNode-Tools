@@ -1,275 +1,233 @@
-# GhostNode Tools Installation
+# Raspberry Pi ARM64 Installation and Operations
 
-This guide installs GhostNode Tools v0.3.2 in an isolated user-owned
-directory on Debian 12 or Ubuntu. The project is a read-only diagnostics and
-local staking-intelligence tool; it does not install Ghost Core, create or
-unlock wallets, send transactions, or change node configuration.
+GhostNode Tools is supported and tested on Raspberry Pi ARM64 (aarch64)
+running Debian 13 with Python 3.13. It is read-only with respect to Ghost Core
+and wallet state. It does not unlock wallets, send transactions, or change node
+configuration.
 
 ## Requirements
 
-- Debian 12 or a supported Ubuntu release;
-- Python 3.11 and the matching virtual-environment package;
-- Git and a working shell;
-- Ghost Core installed separately when live RPC diagnostics are required;
-- an existing `ghost-cli` executable that can authenticate to the intended
-  Ghost Core node using its normal local or remote configuration.
+- Raspberry Pi 4 or compatible ARM64 Linux hardware;
+- Debian 13 (trixie) ARM64 and Python 3.13 with `python3.13-venv`;
+- Git and an operator-owned account with a conventional home at `/home/<user>`
+  when using the supplied system-level systemd templates;
+- Ghost Core and its local `ghost-cli` installed and managed separately when
+  live RPC diagnostics or collection are needed.
 
-The diagnostics can be imported and exercised without a live Ghost Core node.
-Live status, wallet-readiness, staking and collector operations require the
-corresponding Ghost Core RPC access.
+Verify the architecture and Python runtime:
 
-Install the Debian packages as an administrator, if they are not already
-available:
+```bash
+uname -m
+python3.13 --version
+```
+
+Expected architecture is `aarch64`. Install prerequisites through the Debian
+package manager when needed:
 
 ```bash
 sudo apt update
-sudo apt install -y git python3.11 python3.11-venv
+sudo apt install -y git python3.13 python3.13-venv
 ```
 
-On Ubuntu, use the distribution's available Python 3.11 and virtual-
-environment package names if they differ.
+## Install a reviewed commit
 
-## Download the v0.3.2 source
-
-The public release is identified by the `v0.3.2` Git tag:
+Choose the exact 40-character commit SHA that has passed review and required
+CI. Do not install an unreviewed branch tip or an unspecified `main` revision.
+The system-level service templates below expect the source checkout at
+`/home/<user>/ghostnode-tools`; use an account with that conventional home
+layout or adapt and verify a local unit outside the public source tree.
 
 ```bash
-mkdir -p "$HOME/src"
-git clone --branch v0.3.2 --depth 1 \
+GHOSTNODE_TOOLS_SHA='<reviewed-40-character-commit-sha>'
+test "${#GHOSTNODE_TOOLS_SHA}" -eq 40
+mkdir -p "$HOME"
+git clone --no-checkout \
   https://github.com/eflipper13/GhostNode-Tools.git \
-  "$HOME/src/GhostNode-Tools"
-cd "$HOME/src/GhostNode-Tools"
+  "$HOME/ghostnode-tools"
+git -C "$HOME/ghostnode-tools" checkout --detach "$GHOSTNODE_TOOLS_SHA"
+cd "$HOME/ghostnode-tools"
+test "$(git rev-parse HEAD)" = "$GHOSTNODE_TOOLS_SHA"
+test -z "$(git status --porcelain)"
 ```
 
-If a release archive and checksum are supplied through a trusted release
-channel, verify them before extraction:
+Create an isolated environment and install only the hash-locked dependencies
+from the explicitly selected PyPI index:
 
 ```bash
-sha256sum -c GhostNode-Tools-v0.3.2.tar.gz.sha256
-mkdir -p "$HOME/src/GhostNode-Tools"
-tar -xzf GhostNode-Tools-v0.3.2.tar.gz \
-  -C "$HOME/src/GhostNode-Tools" --strip-components=1
-cd "$HOME/src/GhostNode-Tools"
-```
-
-The v0.3.2 release currently provides the Git tag as the source reference; do
-not assume an archive asset exists if it is not listed on the release page.
-
-Do not copy a Ghost Core datadir, wallet files, cookie files, SQLite database,
-or private configuration into this source directory.
-
-The public installation does not include the private Donations observer,
-private dashboard wrapper, wallet-monitoring data, or production environment.
-Those are local-only deployment extensions and must remain outside this source
-tree and outside public release archives.
-
-The public release tag is v0.3.2. The current Python package metadata and CLI
-version string may still report 0.3.1; this does not change the tag or source
-being installed and is a packaging metadata limitation to be resolved in a
-future release.
-
-## Create the isolated environment
-
-Use a virtual environment and the repository's hash-locked dependencies:
-
-```bash
-python3.11 -m venv .venv
-. .venv/bin/activate
-env -u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL \
-  PIP_CONFIG_FILE=/dev/null \
-  python -m pip install --no-cache-dir \
+python3.13 -m venv .venv
+unset PIP_INDEX_URL PIP_EXTRA_INDEX_URL
+export PIP_CONFIG_FILE=/dev/null
+.venv/bin/python -m pip install --no-cache-dir \
   --index-url https://pypi.org/simple \
   --require-hashes -r requirements.lock
-python -m pip install --no-build-isolation --no-deps -e .
-python -m pip check
+.venv/bin/python -m pip install --no-build-isolation --no-deps -e .
+.venv/bin/python -m pip check
+.venv/bin/python -m pytest -q
+.venv/bin/python -m compileall -q ghostnode scripts
+./.venv/bin/ghostnode --version
 ```
 
-On Raspberry Pi, pip may be configured with piwheels as an additional
-package index. `--index-url` alone does not remove that extra index. The
-command above disables inherited pip configuration and index environment
-variables for this invocation, selects PyPI explicitly, and keeps SHA256
-verification enabled. Do not copy unknown wheel hashes into the lock file
-or bypass `--require-hashes`.
+The explicit index and disabled pip configuration prevent inherited
+`PIP_EXTRA_INDEX_URL` or Raspberry Pi package-index settings from silently
+changing dependency selection. Keep `--require-hashes`; never add an unverified
+hash to the lock file.
 
-The editable install is local; it does not install GhostNode Tools globally.
-The lock file is the source of truth for the reproducible dependency set.
+## Keep runtime state private
 
-## Configure read-only Ghost Core access
+Keep the SQLite database, WAL files, lock files, logs, backups and environment
+configuration outside the source checkout. A typical private layout is:
 
-GhostNode Tools invokes the configured `ghost-cli`. It does not manage RPC
-credentials, cookies, wallets, or Ghost Core configuration.
-
-For a local node, set only the paths that differ from the safe defaults:
-
-```bash
-export GHOSTNODE_CLI_PATH="$HOME/ghost-0.23.1.0/ghost-cli"
-export GHOSTNODE_DATADIR="$HOME/.ghost"
-export GHOSTNODE_WALLET=ghostmain
+```text
+~/.config/ghostnode-tools/<user>.env
+~/.local/share/ghostnode-tools/staking_intelligence.sqlite3
+~/.local/share/ghostnode-tools/backups/
 ```
 
-For a remote node, configure endpoint routing without putting passwords or
-cookies in the command line:
+Restrict the environment file and backups to the service account. Do not put
+wallet files, cookies, RPC passwords, tokens, private keys, seeds, or production
+data in Git, the source directory, command arguments, or public reports.
+GhostNode Tools uses the operator's existing read-only Ghost Core CLI access.
+
+## Read-only diagnostics and dashboard
+
+Run the local diagnostics from the virtual environment:
 
 ```bash
-export GHOSTNODE_RPC_HOST=node.example
-export GHOSTNODE_RPC_PORT=51725
+.venv/bin/ghostnode status --json
+.venv/bin/ghostnode doctor --json
+.venv/bin/ghostnode wallet status --json
+.venv/bin/ghostnode init --json
 ```
 
-Protect the Ghost Core authentication mechanism separately. Do not place
-`rpcpassword`, cookies, private keys, seed phrases, wallet passwords, or
-bearer tokens in `.env.example`, Git, shell history, or issue reports.
-
-The available configuration names and safe defaults are documented in
-[`.env.example`](../.env.example) and [`CONFIGURATION.md`](../CONFIGURATION.md).
-
-## First diagnostics
-
-Run the read-only diagnostics from the project directory:
+Start a foreground localhost-only dashboard when needed:
 
 ```bash
-./bin/ghostnode --help
-./bin/ghostnode status --json
-./bin/ghostnode doctor --json
-./bin/ghostnode wallet status --json
-./bin/ghostnode wallet setup --json
-./bin/ghostnode init --json
+.venv/bin/ghostnode web --host 127.0.0.1 --port 44678
 ```
 
-These commands report unavailable services as diagnostics. They do not install
-Ghost Core, create/load/unlock/encrypt wallets, create or verify backups, send
-transactions, or modify SQLite.
+The optional LAN mode binds localhost plus one explicitly assigned physical
+LAN IPv4 address. Use `token_required` with a private token file. `trusted_lan`
+is an explicit unauthenticated read-only mode for all reachable LAN clients;
+plain HTTP does not provide confidentiality. Never bind to `0.0.0.0`, a public
+address, or a virtual-overlay interface. For remote viewing, prefer a localhost
+dashboard and an SSH tunnel.
 
-## Start the dashboard locally
+## Optional systemd services
 
-The safest default is a foreground, loopback-only dashboard:
+The repository contains system-level templates. They assume an account with a
+home directory at `/home/<user>`, keep `ProtectSystem=strict` and
+`ProtectHome=read-only`, and grant writes only to
+`/home/<user>/.local/share/ghostnode-tools`. The collector does not depend on a
+particular Ghost Core unit name; it reports RPC unavailability and retries.
+Confirm the instance paths and unit syntax before enabling either service.
+Set `GHOSTNODE_SERVICE` in the private instance environment file to the actual
+Ghost Core systemd unit name when host-health reporting needs it. Set
+`GHOSTNODE_CLI_PATH`, `GHOSTNODE_DATADIR`, and the private database path there
+when they differ from the documented defaults; never put credentials in the
+unit file or command line.
 
-```bash
-./bin/ghostnode web --host 127.0.0.1 --port 44678
-```
-
-Open `http://127.0.0.1:44678` on the node. Stop the foreground process with
-`Ctrl-C`. The dashboard is read-only and has no login in localhost-only mode;
-do not bind it to a public or wildcard address.
-
-For remote viewing, keep the dashboard on localhost and use an SSH tunnel:
-
-```bash
-ssh -N -L 44678:127.0.0.1:44678 user@node
-```
-
-Then open `http://127.0.0.1:44678` on the client machine. The optional
-dual-address LAN mode requires an explicitly assigned private IPv4 address and
-the documented bearer-token configuration. Review [`SECURITY.md`](../SECURITY.md)
-and [`docs/V0_3_NETWORK_ACCESS.md`](V0_3_NETWORK_ACCESS.md) before enabling it.
-
-## Start the collector only after review
-
-The collector is separate from the dashboard and writes snapshots and chain
-intelligence to the configured SQLite database. It is not started by the
-installation steps above.
-
-Run a read-only RPC preflight first:
+For an account named `operator`, install and verify the dashboard unit:
 
 ```bash
-./bin/ghostnode collector --check \
-  --db-path "$HOME/ghostnode-tools-data/staking_intelligence.sqlite3"
-```
-
-For a bounded foreground test, use a test database and explicit review:
-
-```bash
-./bin/ghostnode collector --once \
-  --db-path "$HOME/ghostnode-tools-data/staking_intelligence.sqlite3"
-```
-
-Do not point a test run at a production database. Back up an existing database
-and review the lock, ownership, schema and rollback procedure before enabling a
-continuous collector.
-
-The repository contains parameterized systemd unit templates. They are examples
-only and are not installed or enabled automatically. If systemd operation is
-required, review the templates first:
-
-```bash
+OPERATOR=operator
 sudo install -m 0644 deploy/ghostnode-dashboard@.service \
   /etc/systemd/system/ghostnode-dashboard@.service
-sudo install -m 0644 deploy/ghostnode-intelligence-collector@.service \
-  /etc/systemd/system/ghostnode-intelligence-collector@.service
-sudo systemd-analyze verify \
-  /etc/systemd/system/ghostnode-dashboard@.service \
-  /etc/systemd/system/ghostnode-intelligence-collector@.service
+sudo systemctl daemon-reload
+sudo systemd-analyze verify "ghostnode-dashboard@${OPERATOR}.service"
+sudo systemctl enable --now "ghostnode-dashboard@${OPERATOR}.service"
+sudo systemctl status "ghostnode-dashboard@${OPERATOR}.service"
 ```
 
-The dashboard template is a **system-level** unit with `User=%i` and assumes
-the service account uses a conventional Debian home directory at `/home/%i`.
-In system-level units, `%h` expands to the system manager's home directory
-(usually `/root`), **not** to the account specified in `User=`. For example,
-`ghostnode-dashboard@operator.service` expects the application under
-`/home/operator/ghostnode-tools` and private environment settings under
-`/home/operator/.config/ghostnode-tools/operator.env`. Confirm the actual
-home directory with `getent passwd operator` and validate the instance unit
-with `systemd-analyze verify ghostnode-dashboard@operator.service` before
-starting it. Keep private configuration and production data outside Git.
+Set dashboard network options in the private instance environment file. Keep
+the default localhost mode unless LAN access is explicitly reviewed.
 
+The collector is separately opt-in. Before enabling it, use a test database
+for a bounded `--once`, review the database location and write permissions, and
+complete a verified backup and rollback rehearsal. The preflight does not open
+or write SQLite:
+
+```bash
+.venv/bin/ghostnode collector --check \
+  --db-path "$HOME/.local/share/ghostnode-tools/staking_intelligence.sqlite3"
+```
+
+After installing the template, verify the actual instance before activation:
+
+```bash
+sudo install -m 0644 deploy/ghostnode-intelligence-collector@.service \
+  /etc/systemd/system/ghostnode-intelligence-collector@.service
+sudo systemctl daemon-reload
+sudo systemd-analyze verify "ghostnode-intelligence-collector@${OPERATOR}.service"
+```
+
+Run the collector only after database, locking, backup and resource-impact
+review. It maintains a forward-only live chain cursor and uses an independent,
+bounded, resumable wallet-history checkpoint. Wallet history is limited to
+entries exposed by the wallet RPC; a pagination cap or unresolved evidence
+never means full blockchain history has been indexed. Only `MATURED` and
+`COMPLETE` rewards enter confirmed income.
+
+## SQLite backup and restore
+
+Do not use a raw file copy of an actively written WAL database as the
+authoritative backup. A consistent copy can be made through SQLite's backup
+API. Prefer a private backup directory with mode `0700` and backup files with
+mode `0600`:
+
+```bash
+install -d -m 0700 "$HOME/.local/share/ghostnode-tools/backups"
+umask 077
+python3 - <<'PY'
+import sqlite3
+
+source = sqlite3.connect("file:/path/to/staking_intelligence.sqlite3?mode=ro", uri=True)
+target = sqlite3.connect("/path/to/private-backups/staking-pre-upgrade.sqlite3")
+source.backup(target)
+target.close()
+source.close()
+PY
+```
+
+Verify the backup with `PRAGMA integrity_check`, `PRAGMA foreign_key_check`,
+`PRAGMA user_version`, required table/record counts, chain cursor, history
+checkpoint, and SHA-256. Store the report privately. To restore, stop only the
+GhostNode Tools services that can write the database, validate the backup
+first, and use SQLite's backup API from the verified backup into the intended
+database path. Do not overwrite records written since the backup without first
+assessing how to preserve them. Never stop Ghost Core as part of this process.
+
+## Upgrade and rollback
+
+1. Record the current reviewed SHA, service health, schema version, chain
+   cursor, history checkpoint, reward counts and snapshot count.
+2. Verify the target commit is reviewed and has successful ARM64 CI.
+3. Create and validate a private SQLite API backup before any database-writing
+   change.
+4. Stop only the GhostNode Tools services that must be stopped to replace
+   application files. Keep Ghost Core running.
+5. Check out the exact target SHA, verify `git rev-parse HEAD`, create a fresh
+   Python 3.13 virtual environment, install the locked dependencies, and run
+   the documented checks.
+6. Start only the affected GhostNode Tools services and verify source parity,
+   service health, LAN binding, API responses, database integrity, and normal
+   collector progress.
+7. Retain the prior application SHA and verified backup until the change is
+   accepted.
+
+If the new application fails, stop only the affected GhostNode Tools services
+and restore the previous reviewed SHA. Restore the SQLite backup only when a
+schema or data change requires it and after assessing records written since
+the backup. Never reset the chain baseline, fabricate rewards, or modify
+wallet/staking state. Do not restart Ghost Core.
 
 ## Troubleshooting
 
-### `ghost-cli is unavailable`
-
-Set `GHOSTNODE_CLI_PATH` to the executable path and verify it is executable.
-GhostNode Tools does not install Ghost Core for you.
-
-### RPC authentication or connection errors
-
-Verify that Ghost Core is already running and that the selected `ghost-cli`
-can use the operator's existing authentication setup. Do not put credentials in
-the command line and do not unlock the wallet for diagnostics.
-
-### `wallet status` is unknown
-
-An RPC error is not proof that a wallet is absent. Check the selected wallet
-name, node context, and read-only RPC availability. Remote nodes do not imply
-that local Ghost Core is missing.
-
-### Dashboard bind or port errors
-
-Keep the primary dashboard on `127.0.0.1` and choose an unused unprivileged
-port. In LAN mode, use one explicitly assigned private IPv4 address; wildcard,
-public, multicast, loopback-as-LAN and IPv6 addresses are rejected.
-
-### SQLite permission or lock errors
-
-Use a user-owned data directory with restrictive permissions and ensure only one
-collector instance is active. Do not delete a lock or database to bypass an
-error. Preserve the database and follow the rollback procedure.
-
-## Safe updates
-
-Keep application code, private configuration, SQLite data, logs and backups in
-separate locations. For an update:
-
-1. Read the release notes and verify the archive checksum or Git tag.
-2. Back up the SQLite database using a consistent SQLite backup procedure.
-3. Stop only services belonging to the old application version, if applicable.
-4. Install the new release into a new directory; do not overwrite the old
-   directory or copy private data into it.
-5. Create a fresh virtual environment and install the new lock file.
-6. Run `ghostnode doctor --json`, `ghostnode init --json`, and database
-   integrity checks against the intended data path.
-7. Start the reviewed service or foreground process and verify localhost-only
-   access, singleton collector state, logs, API health and rollback readiness.
-8. Keep the previous application directory and backup until the update is
-   accepted.
-
-Do not run migrations, recovery or production collector changes merely because
-the package was downloaded. Review each release's instructions and rollback
-plan first.
-
-## Further reading
-
-- [`README.md`](../README.md)
-- [`INSTALL.md`](../INSTALL.md)
-- [`CONFIGURATION.md`](../CONFIGURATION.md)
-- [`SECURITY.md`](../SECURITY.md)
-- [`docs/GHOST_CORE_SETUP.md`](GHOST_CORE_SETUP.md)
-- [`docs/staking-intelligence.md`](staking-intelligence.md)
+- `ghost-cli is unavailable`: set `GHOSTNODE_CLI_PATH` to an executable path.
+- RPC errors: verify that Ghost Core is active and that the service account can
+  use the existing local CLI/cookie permissions; do not unlock a wallet or
+  alter RPC configuration to silence errors.
+- Dashboard bind errors: use loopback or one explicitly assigned physical LAN
+  IPv4 address and confirm it is assigned to the host.
+- SQLite permission or lock errors: check the service account, private data
+  directory and singleton lock. Do not delete database or lock files to bypass
+  the error.

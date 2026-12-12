@@ -1,13 +1,18 @@
 # Offline recovery
 
-This release is restored from its archive into a new directory and
-configured through `.env.example` or an operator-owned environment file.
+Reinstall or recover GhostNode Tools from a reviewed ARM64 commit in a new
+source directory. Keep runtime configuration and production data outside the
+source checkout.
 
-1. Verify the archive checksum and extract it into a new directory.
-2. Create a Python 3.11 virtual environment outside the source archive.
-3. Install dependencies from the approved, pinned release manifest.
-4. Set `GHOSTNODE_INTELLIGENCE_DB` to a test database for validation.
-5. Run the test suite and `python -m compileall` before any service review.
+1. Check out the exact reviewed 40-character commit SHA and verify
+   `git rev-parse HEAD`.
+2. On Raspberry Pi ARM64 / Debian 13, create a Python 3.13 virtual environment.
+3. Install `requirements.lock` with `--require-hashes` and the explicit PyPI
+   index as described in `docs/INSTALLATION.md`.
+4. Validate the clean source checkout and run `pip check`, the test suite and
+   `compileall` before reviewing service activation.
+5. For an existing installation, verify a private SQLite API backup and
+   recovery plan before starting any database-writing service.
 
 Do not copy production SQLite, wallet files, cookies, `ghost.conf`, locks, or
 runtime reports into the release tree. Production migration and service
