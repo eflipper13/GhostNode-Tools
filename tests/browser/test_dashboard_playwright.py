@@ -94,6 +94,39 @@ def test_global_alerts_incomplete_rewards_and_atomic_precision_survive_tab_switc
         expect(page.locator("#global-alerts")).to_contain_text("Synthetic warning")
 
 
+def test_atomic_currency_formatting_handles_zero_large_and_negative_values_exactly(page, dashboard_server):
+    wait_for_dashboard(page)
+    values = (
+        (0, "0 GHOST"),
+        (1, "0,00000001 GHOST"),
+        (123456789012345, "1 234 567,89012345 GHOST"),
+        (-1, "-0,00000001 GHOST"),
+    )
+    dashboard_server.state.responses["rewards"]["data"] = [
+        {
+            "event_time": "2026-12-01T10:00:00+00:00",
+            "created_at": "2026-12-01T10:01:00+00:00",
+            "status": "MATURED",
+            "data_completeness": "COMPLETE",
+            "wallet_reward_atomic": amount,
+            "block_reward_atomic": amount,
+            "treasury_reward_atomic": 0,
+            "gvr_reward_atomic": 0,
+            "source_rpc": "synthetic",
+        }
+        for amount, _expected in values
+    ]
+    page.get_by_role("tab", name="History").click()
+    page.get_by_role("button", name="Refresh").click()
+
+    rows = page.locator("#reward-history .intelligence-table tbody tr")
+    expect(rows).to_have_count(len(values))
+    for index, (_amount, expected) in enumerate(values):
+        expect(rows.nth(index).locator("td").nth(2)).to_have_text("MATURED")
+        expect(rows.nth(index).locator("td").nth(3)).to_have_text("COMPLETE")
+        expect(rows.nth(index).locator("td").nth(4)).to_have_text(expected)
+
+
 def test_slow_endpoint_does_not_delay_successful_panels_or_loading_feedback(page, dashboard_server):
     dashboard_server.state.delays["rewards"] = 0.6
     page.goto(dashboard_server.url, wait_until="domcontentloaded", timeout=5000)
