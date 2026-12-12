@@ -1,8 +1,13 @@
 import json
+from copy import deepcopy
+from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
+from ghostnode.intelligence.db import IntelligenceDB
 from ghostnode.intelligence.reward_adapter import EvidenceStatus, OwnershipStatus, normalize_reward_transaction
-from ghostnode.intelligence.rewards import DataCompleteness
+from ghostnode.intelligence.rewards import DataCompleteness, RewardStatus, financial_summary, track_reward
 
 
 FIXTURE = json.loads((Path(__file__).parent / "fixtures/ghost_pos_block_1658759.json").read_text())
@@ -120,6 +125,216 @@ def test_real_ghost_1665404_combined_output_yields_exact_wallet_reward():
     assert result.outputs[0].output_class == "data"
     assert result.outputs[0].value_atomic is None
     assert result.attribution.completeness is DataCompleteness.COMPLETE
+
+
+def _combined_output_ghost_pos(input_values_atomic):
+    fixture = json.loads((Path(__file__).parent / "fixtures/ghost_pos_block_1665404.json").read_text())
+    block = deepcopy(fixture)
+    block["time"] = 1_800_000_000
+    transaction = block["tx"][0]
+    transaction["vin"] = []
+    previous_transactions = {}
+    block_context = {}
+    for index, value_atomic in enumerate(input_values_atomic):
+        prev_txid = f"{index + 10:064x}"
+        prev_blockhash = f"{index + 100:064x}"
+        transaction["vin"].append({"txid": prev_txid, "vout": 0})
+        previous_transactions[prev_txid] = {
+            "txid": prev_txid,
+            "blockhash": prev_blockhash,
+            "vout": [{
+                "value": float(Decimal(value_atomic) / Decimal(100_000_000)),
+                "scriptPubKey": {"addresses": [f"input-{index}"]},
+            }],
+        }
+        block_context[prev_txid] = prev_blockhash
+
+    principal_atomic = sum(input_values_atomic)
+    reward_atomic = 123_456_789
+    output_atomic = principal_atomic + reward_atomic
+    combined_output = transaction["vout"][1]
+    combined_output["value"] = float(Decimal(output_atomic) / Decimal(100_000_000))
+    combined_output["valueSat"] = output_atomic
+    combined_output["scriptPubKey"]["addresses"] = ["wallet-output"]
+
+    def rpc(method, args):
+        if method == "gettxout":
+            return None, None
+        if method == "getrawtransaction":
+            previous = previous_transactions.get(args[0])
+            if previous is None or args[2] != previous["blockhash"]:
+                return None, "historical prevout unavailable"
+            return previous, None
+        if method == "getaddressinfo":
+            return {"ismine": True}, None
+        raise AssertionError(method)
+
+    return block, rpc, block_context, principal_atomic, reward_atomic
+
+
+def _coins_from_atomic(value):
+    return f"{value // 100_000_000}.{value % 100_000_000:08d}"
+
+
+@pytest.mark.parametrize("input_values_atomic", [
+    [60_000_000_001, 39_999_999_999],
+    [40_000_000_001, 30_000_000_002, 29_999_999_997],
+])
+def test_multi_input_combined_output_uses_exact_verified_principal_and_reward(input_values_atomic):
+    block, rpc, context, principal_atomic, reward_atomic = _combined_output_ghost_pos(input_values_atomic)
+
+    result = normalize_reward_transaction(block, rpc, context)
+
+    assert result.status is EvidenceStatus.VERIFIED
+    assert all(item.confidence is EvidenceStatus.VERIFIED for item in result.inputs)
+    assert all(item.ownership_status is OwnershipStatus.CONFIRMED for item in result.inputs)
+    assert result.attribution.input_value_atomic == principal_atomic
+    assert result.attribution.principal_return_atomic == principal_atomic
+    assert result.attribution.wallet_reward_atomic == reward_atomic
+    assert result.attribution.completeness is DataCompleteness.COMPLETE
+    assert result.outputs[0].output_class == "data"
+    assert result.outputs[1].output_class == "principal"
+    assert result.outputs[1].principal_value_atomic == principal_atomic
+
+
+@pytest.mark.parametrize("failure", [
+    "duplicate_prevout",
+    "missing_prevout",
+    "mixed_input_ownership",
+    "additional_monetary_output",
+    "output_below_principal",
+    "invalid_carry_forward_output",
+    "inconsistent_value_sat",
+    "unexpected_nonmonetary_output",
+])
+def test_multi_input_attribution_remains_partial_for_incomplete_or_ambiguous_evidence(failure):
+    block, rpc, context, principal_atomic, _ = _combined_output_ghost_pos(
+        [60_000_000_001, 39_999_999_999]
+    )
+    transaction = block["tx"][0]
+    original_rpc = rpc
+
+    if failure == "duplicate_prevout":
+        transaction["vin"][1] = dict(transaction["vin"][0])
+    elif failure == "missing_prevout":
+        missing_txid = transaction["vin"][1]["txid"]
+
+        def rpc(method, args):
+            if method == "gettxout":
+                return None, None
+            if method == "getrawtransaction" and args[0] == missing_txid:
+                return None, "historical prevout unavailable"
+            return original_rpc(method, args)
+    elif failure == "mixed_input_ownership":
+        def rpc(method, args):
+            value, error = original_rpc(method, args)
+            if method == "getaddressinfo" and args == ["input-1"]:
+                return {"ismine": False}, None
+            return value, error
+    elif failure == "additional_monetary_output":
+        transaction["vout"].append({
+            "n": 2, "value": "0.10000000", "valueSat": 10_000_000,
+            "scriptPubKey": {"addresses": ["wallet-output"]},
+        })
+    elif failure == "output_below_principal":
+        output = transaction["vout"][1]
+        output["value"] = float(Decimal(principal_atomic - 1) / Decimal(100_000_000))
+        output["valueSat"] = principal_atomic - 1
+    elif failure == "invalid_carry_forward_output":
+        transaction["vout"][0].pop("gvr_fund_cfwd")
+    elif failure == "inconsistent_value_sat":
+        transaction["vout"][1]["valueSat"] += 1
+    elif failure == "unexpected_nonmonetary_output":
+        transaction["vout"].append({"n": 2, "type": "standard", "value": None,
+                                    "valueSat": None,
+                                    "scriptPubKey": {"addresses": ["external"]}})
+
+    result = normalize_reward_transaction(block, rpc, context)
+
+    assert result.status in {EvidenceStatus.PARTIAL, EvidenceStatus.UNKNOWN, EvidenceStatus.UNVERIFIED}
+    assert result.attribution.completeness is not DataCompleteness.COMPLETE
+    assert result.attribution.wallet_reward_atomic is None
+
+
+def test_multi_input_attribution_is_matured_complete_and_idempotent(tmp_path):
+    block, rpc, context, principal_atomic, reward_atomic = _combined_output_ghost_pos(
+        [40_000_000_001, 30_000_000_002, 29_999_999_997]
+    )
+    normalized = normalize_reward_transaction(block, rpc, context)
+    tx = block["tx"][0]
+    reward_block = {
+        "hash": block["hash"], "height": block["height"], "coinstake": tx["txid"],
+        "time": block["time"], **normalized.as_v2_fields(),
+    }
+    wallet_entry = {
+        "txid": tx["txid"], "blockhash": block["hash"], "category": "stake",
+        "amount": _coins_from_atomic(principal_atomic + reward_atomic),
+        "vout": 1, "confirmations": 101,
+    }
+
+    with IntelligenceDB(tmp_path / "multi-input.sqlite3") as db:
+        assert track_reward(db, reward_block, [wallet_entry], maturity_depth=100) is RewardStatus.MATURED
+        assert track_reward(db, reward_block, [wallet_entry], maturity_depth=100) is RewardStatus.MATURED
+        reward = db.connection.execute(
+            "SELECT wallet_reward_atomic,status,data_completeness FROM staking_rewards"
+        ).fetchone()
+        assert tuple(reward) == (reward_atomic, "MATURED", "COMPLETE")
+        assert db.connection.execute("SELECT count(*) FROM staking_events").fetchone()[0] == 1
+        assert db.connection.execute("SELECT count(*) FROM staking_rewards").fetchone()[0] == 1
+        assert db.connection.execute("SELECT count(*) FROM reward_inputs").fetchone()[0] == 3
+        assert financial_summary(db)["confirmed"] == reward_atomic
+
+
+def test_multi_input_complete_reward_is_not_confirmed_before_maturity(tmp_path):
+    block, rpc, context, principal_atomic, reward_atomic = _combined_output_ghost_pos(
+        [60_000_000_001, 39_999_999_999]
+    )
+    normalized = normalize_reward_transaction(block, rpc, context)
+    tx = block["tx"][0]
+    reward_block = {"hash": block["hash"], "height": block["height"],
+                    "coinstake": tx["txid"], **normalized.as_v2_fields()}
+    wallet_entry = {"txid": tx["txid"], "blockhash": block["hash"],
+                    "category": "stake", "amount": _coins_from_atomic(principal_atomic + reward_atomic),
+                    "vout": 1, "confirmations": 100}
+
+    with IntelligenceDB(tmp_path / "multi-input-immature.sqlite3") as db:
+        assert track_reward(db, reward_block, [wallet_entry], maturity_depth=100) is RewardStatus.IMMATURE
+        reward = db.connection.execute(
+            "SELECT wallet_reward_atomic,status,data_completeness FROM staking_rewards"
+        ).fetchone()
+        assert tuple(reward) == (reward_atomic, "IMMATURE", "COMPLETE")
+        assert financial_summary(db)["confirmed"] == 0
+
+
+def test_multi_input_unverified_ownership_cannot_create_confirmed_income(tmp_path):
+    block, rpc, context, principal_atomic, reward_atomic = _combined_output_ghost_pos(
+        [60_000_000_001, 39_999_999_999]
+    )
+    original_rpc = rpc
+
+    def mixed_ownership_rpc(method, args):
+        value, error = original_rpc(method, args)
+        if method == "getaddressinfo" and args == ["input-1"]:
+            return {"ismine": False}, None
+        return value, error
+
+    normalized = normalize_reward_transaction(block, mixed_ownership_rpc, context)
+    tx = block["tx"][0]
+    reward_block = {"hash": block["hash"], "height": block["height"],
+                    "coinstake": tx["txid"], **normalized.as_v2_fields()}
+    wallet_entry = {
+        "txid": tx["txid"], "blockhash": block["hash"], "category": "stake",
+        "amount": _coins_from_atomic(principal_atomic + reward_atomic),
+        "vout": 1, "confirmations": 101,
+    }
+
+    with IntelligenceDB(tmp_path / "multi-input-unverified.sqlite3") as db:
+        assert track_reward(db, reward_block, [wallet_entry], maturity_depth=100) is RewardStatus.UNVERIFIED
+        reward = db.connection.execute(
+            "SELECT wallet_reward_atomic,status,data_completeness FROM staking_rewards"
+        ).fetchone()
+        assert tuple(reward) == (None, "UNVERIFIED", "PARTIAL")
+        assert financial_summary(db)["confirmed"] == 0
 
 
 def test_duplicate_prevouts_and_addresses_use_block_scoped_rpc_cache():
