@@ -1,3 +1,5 @@
+import re
+
 import httpx
 import pytest
 
@@ -95,3 +97,64 @@ def test_atomic_money_formatter_preserves_exact_small_values():
     assert "padStart(9,'0')" in formatter
     assert "replace(/0+$/,'')" in formatter
     assert "fraction?','+fraction:''" in formatter
+
+
+def test_dashboard_has_four_accessible_tabs_and_keyboard_navigation():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    markup, script = template.split("<script>", 1)
+    tabs = re.findall(r'<button id="tab-([a-z]+)"[^>]*role="tab"[^>]*>([^<]+)</button>', markup)
+    assert tabs == [
+        ("overview", "Overview"),
+        ("staking", "Staking"),
+        ("history", "History"),
+        ("system", "System"),
+    ]
+    assert 'role="tablist" aria-label="Dashboard views" aria-orientation="horizontal"' in markup
+    assert 'id="tab-overview"' in markup and 'aria-selected="true" tabindex="0"' in markup
+    for tab in ("overview", "staking", "history", "system"):
+        selected = 'aria-selected="true" tabindex="0"' if tab == "overview" else 'aria-selected="false" tabindex="-1"'
+        assert f'id="tab-{tab}"' in markup
+        assert selected in markup[markup.index(f'id="tab-{tab}"'):markup.index(f'id="tab-{tab}"') + 180]
+        assert f'id="panel-{tab}"' in markup
+        assert f'role="tabpanel" aria-labelledby="tab-{tab}"' in markup
+    assert "event.key === 'ArrowRight'" in script
+    assert "event.key === 'ArrowLeft'" in script
+    assert "event.key === 'Home'" in script
+    assert "event.key === 'End'" in script
+    assert "candidate.setAttribute('aria-selected', String(selected))" in script
+    assert "panel.hidden = !selected" in script
+    assert "activateTab(tabs[nextIndex], true)" in script
+
+
+def test_dashboard_keeps_critical_alerts_outside_tabs_and_preserves_mobile_scroll():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    markup, script = template.split("<script>", 1)
+    assert markup.index('id="global-alerts"') < markup.index('<div class="tab-panels">')
+    assert 'role="region" aria-label="Dashboard alerts" aria-live="polite"' in markup
+    assert "snapshot.alerts" in script
+    assert "renderGlobalAlerts(currentSnapshot,[{source:'Intelligence API',status:'ERROR'" in script
+    assert "renderGlobalAlerts(currentSnapshot,[{source:'Dashboard API',status:'ERROR'" in script
+    assert "Some reward records are incomplete or unverified" in script
+    assert ".tab-panel { width:100%; min-height:0; overflow-y:auto" in template
+    assert "@media (max-width:700px)" in template
+    assert "body { overflow-y:auto; } main" in template
+    assert ".table-wrap { overflow-x:auto; max-width:100%; }" in template
+    assert '<nav aria-label="Dashboard sections">' not in markup
+
+
+def test_dashboard_keeps_existing_read_only_data_endpoints_and_financial_labels():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    for endpoint in (
+        "/api/status",
+        "/api/intelligence/overview",
+        "/api/intelligence/performance",
+        "/api/intelligence/rewards",
+        "/api/intelligence/blocks",
+        "/api/intelligence/collector",
+        "/api/intelligence/history",
+    ):
+        assert endpoint in template
+    for label in ("Lifecycle", "Completeness", "Wallet reward", "Block reward", "Treasury", "GVR"):
+        assert label in template
+    assert "const atomicGhost =" in template
+    assert "Number(value)" not in template[template.index("const atomicGhost ="):template.index("const localDate =")]
