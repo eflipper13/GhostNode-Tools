@@ -121,7 +121,8 @@ def test_each_intelligence_api_failure_is_isolated_and_marks_cached_data_stale(p
     page.get_by_role("button", name="Refresh").click()
     expect(page.locator(f"#{panel_id} > h2 .badge")).to_have_text("STALE", timeout=7000)
     expect(page.locator(f"#{panel_id} .panel-state-note.stale")).to_contain_text("last successful response")
-    expect(page.locator("#collector-health > h2 .badge")).to_have_text("OK")
+    unaffected_panel = "performance-history" if endpoint == "collector" else "collector-health"
+    expect(page.locator(f"#{unaffected_panel} > h2 .badge")).to_have_text("OK")
     expect(page.locator("#global-alerts")).to_contain_text(label)
     expect(page.locator("#global-alerts")).to_contain_text("Synthetic warning")
     assert page.browser_errors == []
