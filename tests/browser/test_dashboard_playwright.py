@@ -97,9 +97,10 @@ def test_global_alerts_incomplete_rewards_and_atomic_precision_survive_tab_switc
 def test_slow_endpoint_does_not_delay_successful_panels_or_loading_feedback(page, dashboard_server):
     dashboard_server.state.delays["rewards"] = 0.6
     page.goto(dashboard_server.url, wait_until="domcontentloaded", timeout=5000)
+    page.get_by_role("tab", name="History").click()
     expect(page.locator("#reward-history .panel-state-note.loading")).to_be_visible(timeout=2000)
-    expect(page.locator("#collector-health > h2 .badge")).to_have_text("OK", timeout=2000)
-    expect(page.locator("#chain-monitoring-state > h2 .badge")).to_have_text("OK", timeout=2000)
+    expect(page.locator("#performance-history > h2 .badge")).to_have_text("OK", timeout=2000)
+    expect(page.locator("#chain-history > h2 .badge")).to_have_text("OK", timeout=2000)
     expect(page.locator("#reward-history > h2 .badge")).to_have_text("OK", timeout=3000)
     expect(page.locator("#connection")).to_have_text("API connected", timeout=3000)
 
