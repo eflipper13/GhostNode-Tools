@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Set the supported runtime to Python 3.13 on Debian ARM64, aligned package
+  metadata with the unreleased 0.3.3 development version, and moved CI to a
+  native ARM64 runner.
+- Rewrote installation and recovery guidance around pinned commit installs,
+  private data separation, verified SQLite backups, and tested rollback.
 - Added bounded, resumable historical wallet staking recovery with an
   independent SQLite checkpoint and strict principal/reward evidence rules.
 - Avoided replaying unchanged completed wallet history, retained periodic

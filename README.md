@@ -5,18 +5,17 @@
 Licensed under the MIT License. See [LICENSE](LICENSE).
 
 Free, open-source, community-driven read-only CLI utilities and local
-staking-intelligence views for Ghost Core. It is intended for Ghost node
-operators who want local diagnostics and conservative staking observations.
+staking-intelligence views for Ghost Core. GhostNode Tools is supported and
+tested on Raspberry Pi ARM64 (aarch64) running Debian Linux.
 It is not an official Ghost Core component. It never sends transactions,
 unlocks wallets, or changes node configuration.
 
 ## Requirements
 
-- Python 3.11+
+- Raspberry Pi ARM64 (aarch64) running Debian 13;
+- Python 3.13 and its virtual-environment package;
 - a local virtual environment;
 - Ghost Core CLI only when using live read-only integration.
-
-No Ghost Core connection is required for M1.
 
 v0.3.2 includes the reviewed trusted-LAN access option on top of the
 configurable, validated dashboard network access introduced in v0.3.0. The portable
@@ -51,14 +50,14 @@ The command only reads host metrics. JSON always has a top-level `status` (`OK`,
 
 ## Installation
 
-For a complete Debian/Ubuntu installation guide, including isolated dependency
+For a complete Debian ARM64 installation guide, including isolated dependency
 installation, read-only Ghost Core configuration, dashboard access, collector
 review, troubleshooting and safe updates, see
 [docs/INSTALLATION.md](docs/INSTALLATION.md).
 
 ## Documentation
 
-- [INSTALL.md](INSTALL.md) - short Debian/Ubuntu installation workflow.
+- [INSTALL.md](INSTALL.md) - short Debian ARM64 installation workflow.
 - [docs/INSTALLATION.md](docs/INSTALLATION.md) - complete installation and safe
   update guide.
 - [CONFIGURATION.md](CONFIGURATION.md) - environment variables and defaults.
@@ -72,20 +71,19 @@ review, troubleshooting and safe updates, see
 
 ## Tests
 
-```bash
-python3 -m pytest -q
-```
+Run tests with the Python 3.13 virtual environment created by the installation
+guide: `.venv/bin/python -m pytest -q`.
 
 ## Local dashboard
 
 Install dependencies in a local virtual environment only:
 
 ```bash
-python3 -m venv .venv
+python3.13 -m venv .venv
 . .venv/bin/activate
-env -u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL \
-  PIP_CONFIG_FILE=/dev/null \
-  python -m pip install --no-cache-dir \
+unset PIP_INDEX_URL PIP_EXTRA_INDEX_URL
+export PIP_CONFIG_FILE=/dev/null
+python -m pip install --no-cache-dir \
   --index-url https://pypi.org/simple \
   --require-hashes -r requirements.lock
 python -m pip install --no-build-isolation --no-deps -e .
@@ -154,10 +152,14 @@ deployment may use a private unit and private environment outside this tree.
 
 Staking Intelligence calculates wallet share and statistical probabilities from
 the node's current `expectedtime`. These are estimates, not guarantees or APY.
-Historical backfill is not automatic. Current-chain PoS blocks can be recorded
-with conservative wallet reward attribution when the required evidence is
-available; missing or ambiguous evidence remains `PARTIAL`/`UNKNOWN`, and
-network-wide reward components that require unavailable data remain `NULL`.
+At initialization, an independent bounded wallet-history worker discovers and
+verifies wallet-observed staking transactions through paginated read-only RPC.
+It does not scan every historical chain block and does not change the
+forward-only chain baseline. The history checkpoint distinguishes complete,
+partial and unavailable wallet-RPC coverage; exhaustion of the pagination cap
+is never reported as full coverage. Only `MATURED` + `COMPLETE` rewards enter
+confirmed income. Missing or ambiguous evidence remains `PARTIAL`, `UNKNOWN`
+or `UNVERIFIED`, and unavailable network-wide reward components remain `NULL`.
 No synthetic history is generated.
 
 ## systemd deployment (manual)
@@ -166,20 +168,23 @@ The repository includes unit templates only. Review them before installation;
 they are not installed or activated by this release.
 
 ```bash
+OPERATOR=operator
 sudo install -m 0644 deploy/ghostnode-dashboard@.service /etc/systemd/system/ghostnode-dashboard@.service
 sudo systemctl daemon-reload
-sudo systemctl enable --now ghostnode-dashboard.service
-sudo systemctl status ghostnode-dashboard.service
-sudo journalctl -u ghostnode-dashboard.service -f
-sudo systemctl restart ghostnode-dashboard.service
-sudo systemctl stop ghostnode-dashboard.service
-sudo systemctl disable ghostnode-dashboard.service
+sudo systemd-analyze verify "ghostnode-dashboard@${OPERATOR}.service"
+sudo systemctl enable --now "ghostnode-dashboard@${OPERATOR}.service"
+sudo systemctl status "ghostnode-dashboard@${OPERATOR}.service"
+sudo journalctl -u "ghostnode-dashboard@${OPERATOR}.service" -f
+sudo systemctl restart "ghostnode-dashboard@${OPERATOR}.service"
+sudo systemctl stop "ghostnode-dashboard@${OPERATOR}.service"
+sudo systemctl disable "ghostnode-dashboard@${OPERATOR}.service"
 ```
 
-The unit runs as `etcmc`, uses the project `.venv`, and reads dashboard network
-settings from its private environment file. Localhost is the default. To use
-For authenticated LAN mode, configure a private token file and an explicitly
-assigned LAN IPv4 address; never use `0.0.0.0` or expose the dashboard publicly.
+The system-level template runs as the selected service account, uses the
+application `.venv`, and reads dashboard network settings from that account's
+private environment file. Localhost is the default. Authenticated LAN mode
+requires a private token file and one explicitly assigned physical LAN IPv4
+address; never use `0.0.0.0` or expose the dashboard publicly.
 The explicit `trusted_lan` mode is an operator decision and does not protect
 read-only data from reachable LAN clients; administrative endpoints remain
 token-protected.
@@ -188,11 +193,10 @@ The intelligence collector unit is separate and is not enabled by default. It
 requires a separate operator review, backup, and migration plan.
 
 ```bash
-sudo install -d -m 0750 "$HOME/ghostnode-tools/data"
 sudo install -m 0644 deploy/ghostnode-intelligence-collector@.service /etc/systemd/system/ghostnode-intelligence-collector@.service
-sudo systemd-analyze verify /etc/systemd/system/ghostnode-intelligence-collector.service
 sudo systemctl daemon-reload
-sudo systemctl enable --now ghostnode-intelligence-collector.service
+sudo systemd-analyze verify "ghostnode-intelligence-collector@${OPERATOR}.service"
+sudo systemctl enable --now "ghostnode-intelligence-collector@${OPERATOR}.service"
 ```
 
 The collector health API preserves the legacy top-level `status` (`OK` or
