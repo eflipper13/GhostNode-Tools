@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Replaced the long dashboard section navigation with accessible Overview,
+  Staking, History and System tabs, viewport-aware desktop scrolling, and a
+  responsive mobile layout.
+- Kept node, Intelligence and incomplete-reward alerts visible across tabs
+  while preserving existing read-only APIs and exact atomic-unit formatting.
 - Clarified that direct browser access in token-required LAN mode needs a client
   or proxy that supplies the bearer header; documented the trusted-LAN tradeoff.
 - Added a read-only dashboard view of wallet-history indexing status, coverage

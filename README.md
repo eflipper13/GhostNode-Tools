@@ -112,12 +112,13 @@ that token, so `token_required` needs a client or proxy that can add the header.
 For direct browser access, explicitly choose `trusted_lan` after reviewing its
 read-only data exposure; otherwise keep localhost mode and use an SSH tunnel.
 
-The dashboard groups diagnostics into Blockchain, Network, System, Service,
-Wallet, Staking Intelligence and Alerts. Wallet readiness is read-only and is
-shown separately from node health; no wallet-management actions are exposed.
-It refreshes every 30 seconds
-and has a manual refresh control. Wallet and staking collection only uses
-read-only RPC calls; it never loads, unlocks or transacts with a wallet.
+The dashboard uses Overview, Staking, History and System tabs. Critical alerts
+and API errors remain visible across tabs; large histories scroll inside their
+panels on desktop, while narrow screens can scroll the page. Wallet readiness
+is read-only and shown separately from node health; no wallet-management
+actions are exposed. The dashboard refreshes every 30 seconds and has a manual
+refresh control. Wallet and staking collection only uses read-only RPC calls;
+it never loads, unlocks or transacts with a wallet.
 
 Wallet setup guidance covers location uncertainty, encryption, passphrase
 security, offline backups, and recovery. It never copies or verifies wallet
