@@ -5,6 +5,11 @@ running Debian 13 with Python 3.13. It is read-only with respect to Ghost Core
 and wallet state. It does not unlock wallets, send transactions, or change node
 configuration.
 
+The latest published stable release is `v0.3.2`. The `0.3.3.dev0` package
+version on `main` is an unpublished development snapshot. Production installs
+must use a reviewed, CI-verified commit SHA; `main` and its development version
+are not stable release identifiers.
+
 ## Requirements
 
 - Raspberry Pi 4 or compatible ARM64 Linux hardware;
