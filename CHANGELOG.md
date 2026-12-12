@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Clarified that direct browser access in token-required LAN mode needs a client
+  or proxy that supplies the bearer header; documented the trusted-LAN tradeoff.
 - Added a read-only dashboard view of wallet-history indexing status, coverage
   limits, cursors, and unresolved candidates, separately from live monitoring.
 - Displayed each reward's historical event time separately from its record
