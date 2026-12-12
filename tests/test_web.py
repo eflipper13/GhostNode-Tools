@@ -37,7 +37,7 @@ async def test_api_and_html_rendering(monkeypatch):
     assert "staking" in api.json()["data"]
     assert page.status_code == 200
     assert "safe-host" in page.text
-    assert "setInterval(refreshData, 30000)" in page.text
+    assert "setInterval(refreshData,30000)" in page.text
     assert "API connected" in page.text
     assert "Wallet" in page.text
     assert "Peer Details" in page.text
@@ -132,14 +132,98 @@ def test_dashboard_keeps_critical_alerts_outside_tabs_and_preserves_mobile_scrol
     assert markup.index('id="global-alerts"') < markup.index('<div class="tab-panels">')
     assert 'role="region" aria-label="Dashboard alerts" aria-live="polite"' in markup
     assert "snapshot.alerts" in script
-    assert "renderGlobalAlerts(currentSnapshot,[{source:'Intelligence API',status:'ERROR'" in script
-    assert "renderGlobalAlerts(currentSnapshot,[{source:'Dashboard API',status:'ERROR'" in script
+    assert "function endpointWarnings()" in script
     assert "Some reward records are incomplete or unverified" in script
     assert ".tab-panel { width:100%; min-height:0; overflow-y:auto" in template
     assert "@media (max-width:700px)" in template
     assert "body { overflow-y:auto; } main" in template
     assert ".table-wrap { overflow-x:auto; max-width:100%; }" in template
     assert '<nav aria-label="Dashboard sections">' not in markup
+
+
+def test_dashboard_renders_each_intelligence_endpoint_independently():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    script = template.split("<script>", 1)[1]
+    endpoint_paths = {
+        "overview": "/api/intelligence/overview",
+        "performance": "/api/intelligence/performance?period=",
+        "rewards": "/api/intelligence/rewards?limit=20",
+        "blocks": "/api/intelligence/blocks?active=true&limit=20",
+        "collector": "/api/intelligence/collector",
+        "history": "/api/intelligence/history",
+    }
+    assert "Promise.allSettled(paths.map(path=>fetchJson(path)))" in script
+    assert "function setEndpointResult(name,result)" in script
+    assert "names.forEach((name,index)=>setEndpointResult(name,results[index+1]))" in script
+    for name, path in endpoint_paths.items():
+        assert f"{name}:" in script
+        assert path in script
+        assert f"endpointStates.{name}" in script
+    for panel in (
+        "chain-baseline", "staking-reward-summary", "chain-monitoring-state",
+        "collector-health", "history-indexing", "performance-history",
+        "reward-history", "chain-history",
+    ):
+        assert f"'{panel}'" in script
+
+
+@pytest.mark.parametrize("endpoint", ("overview", "performance", "rewards", "blocks", "collector", "history"))
+def test_each_intelligence_failure_keeps_its_last_successful_response(endpoint):
+    script = (web.BASE_DIR / "templates" / "dashboard.html").read_text().split("<script>", 1)[1]
+    assert f"endpointStates.{endpoint}" in script
+    assert "if (result.status==='fulfilled')" in script
+    assert "endpointStates[name]=previous.data?{phase:'STALE',data:previous.data,successfulAt:previous.successfulAt" in script
+    assert "Refresh failed. Showing the last successful response" in script
+    assert "names.forEach((name,index)=>setEndpointResult(name,results[index+1]))" in script
+
+
+def test_dashboard_states_are_explicit_and_stale_values_are_marked():
+    script = (web.BASE_DIR / "templates" / "dashboard.html").read_text().split("<script>", 1)[1]
+    for phase in ("LOADING", "EMPTY", "STALE", "UNAVAILABLE", "PARTIAL"):
+        assert phase in script
+    assert "Showing the last successful response from ${localDate(state.successfulAt)}" in script
+    assert "Refresh failed. Showing the last successful response" in script
+    assert "No records are available for this view yet." in script
+    assert "endpointStates[name]=previous.data?{phase:'STALE'" in script
+    assert "The latest status request failed. Displayed values are from" in script
+    assert "if (!status || ['ERROR','UNKNOWN','UNAVAILABLE'].includes(status)) return 'UNAVAILABLE'" in script
+    assert "status==='NOT STARTED'" in script
+    assert script.index("if (status==='NOT STARTED') return 'EMPTY'") < script.index("if (name==='performance' && (!payload.series")
+
+
+def test_dashboard_refresh_is_bounded_and_period_filter_refreshes_only_performance():
+    script = (web.BASE_DIR / "templates" / "dashboard.html").read_text().split("<script>", 1)[1]
+    assert "const requestTimeoutMs = 8000" in script
+    assert "new AbortController()" in script
+    assert "controller.abort()" in script
+    assert "if (refreshPromise) return refreshPromise" in script
+    assert "Promise.allSettled(paths.map(path=>fetchJson(path)))" in script
+    assert "setInterval(refreshData,30000)" in script
+    assert "refreshSelectedPerformance()" in script
+    assert "button.addEventListener('click',()=>{selectedPeriod=period;buildTimeFilters();refreshSelectedPerformance();})" in script
+    assert "await loadIntelligence()" not in script
+    assert "if (performanceRefreshPromise) await performanceRefreshPromise" in script
+    assert "if (refreshPromise) { await refreshPromise; return refreshSelectedPerformance(); }" in script
+    assert "tab.addEventListener('click', () => activateTab(tab))" in script
+    assert "fetch(" not in script[script.index("function activateTab"):script.index("function renderGlobalAlerts")]
+    assert "const names=Object.keys(endpointPaths), paths=['/api/status',...names.map(name=>endpointPaths[name]())]" in script
+    endpoint_block = re.search(r"const endpointPaths = \{(.*?)\n  \};", script, re.S)
+    assert endpoint_block is not None
+    assert len(re.findall(r"^\s+[a-z]+: \(\) =>", endpoint_block.group(1), re.M)) == 6
+
+
+def test_dashboard_keeps_partial_rewards_alerts_atomic_format_and_primary_locations():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    script = template.split("<script>", 1)[1]
+    assert "UNVERIFIED" in script and "data_completeness!=='COMPLETE'" in script
+    assert "Only MATURED + COMPLETE is confirmed income" in script
+    assert "localDate(r.event_time)" in script and "localDate(r.created_at)" in script
+    assert "const atomicGhost =" in template
+    formatter = template[template.index("const atomicGhost ="):template.index("const localDate =")]
+    assert "Number(value)" not in formatter and "padStart(9,'0')" in formatter
+    assert "['Ghost Core'" in script and "['Blockchain'" in script and "['Staking readiness'" in script
+    assert "Total wallet balance" in script and "Active staking weight" in script
+    assert "Staking probabilities" in script
 
 
 def test_dashboard_keeps_existing_read_only_data_endpoints_and_financial_labels():

@@ -232,7 +232,7 @@ def test_read_only_view_does_not_migrate_or_write(tmp_path):
 
 def test_template_contains_intelligence_views():
     template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
-    for marker in ("Performance", "Rewards", "Chain Monitoring", "Collector", "Historical Wallet Indexing", "Completed pages in current scan", "TX", "/api/intelligence/overview", "/api/intelligence/history", "NOT STARTED", "24h", "7d", "30d", "90d", "ALL", "selectedPeriod", "Completeness", "Reward time", "Recorded at", "render:r=>localDate(r.event_time)", "render:r=>localDate(r.created_at)", "Block reward", "Treasury", "GVR", "source_rpc"):
+    for marker in ("Staking performance", "Reward summary", "Chain monitoring", "Collector health", "Historical wallet indexing", "Completed pages in current scan", "TX", "/api/intelligence/overview", "/api/intelligence/history", "NOT STARTED", "24h", "7d", "30d", "90d", "ALL", "selectedPeriod", "Completeness", "Reward time", "Recorded at", "localDate(r.event_time)", "localDate(r.created_at)", "Block reward", "Treasury", "GVR", "source_rpc"):
         assert marker in template
 
 

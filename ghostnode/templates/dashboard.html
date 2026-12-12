@@ -19,10 +19,11 @@
     .badge { border-radius:999px; padding:5px 10px; font-weight:700; font-size:.78rem; } .OK { color:var(--ok); border:1px solid var(--ok); } .WARN { color:var(--warn); border:1px solid var(--warn); } .ERROR,.UNKNOWN { color:var(--error); border:1px solid var(--error); }
     .chart-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:10px; } .chart { border-top:1px solid var(--line); padding-top:8px; min-height:100px; } .chart h3 { font-size:.85rem; color:var(--muted); margin:0 0 4px; } .chart svg { width:100%; height:90px; display:block; } .chart path { fill:none; stroke:var(--accent); stroke-width:2; } .chart .empty { color:var(--muted); font-size:.85rem; padding:24px 0; }
     .intelligence-table { margin-top:10px; max-height:340px; overflow:auto; } .intelligence-table td:nth-child(3), .intelligence-table td:nth-child(6) { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; white-space:nowrap; }
-    .user-overview { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; margin:0 0 16px; } .user-card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px; min-width:0; } .user-card h2 { color:var(--muted); font-size:.82rem; margin:0 0 8px; font-weight:600; } .user-value { font-size:clamp(1.15rem,2.2vw,1.7rem); font-weight:750; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; } .user-help { color:var(--muted); font-size:.78rem; margin-top:8px; line-height:1.35; }
+    .user-overview { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:0 0 16px; } .user-card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px; min-width:0; } .user-card h2 { color:var(--muted); font-size:.82rem; margin:0 0 8px; font-weight:600; } .user-value { font-size:clamp(1.15rem,2.2vw,1.7rem); font-weight:750; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; } .user-help { color:var(--muted); font-size:.78rem; margin-top:8px; line-height:1.35; }
     .user-status { margin:0 0 16px; color:var(--muted); font-size:.88rem; }
     .history-toolbar { display:flex; align-items:center; gap:10px; margin:0 0 10px; } #time-filters { display:flex; flex-wrap:wrap; gap:6px; } #time-filters button { padding:6px 9px; font-size:.82rem; } #time-filters button[aria-pressed="true"] { background:var(--blue); }
     .updated { margin:0 0 8px; flex:none; }
+    .endpoint-panel { display:grid; gap:8px; } .panel-state-note { margin:0; padding:8px 10px; border-left:3px solid var(--warn); background:#282319; color:var(--text); font-size:.88rem; } .panel-state-note.unavailable,.panel-state-note.stale { border-color:var(--error); background:#2B1D22; } .panel-state-note.empty { border-color:var(--blue); background:#18232B; }
     @media (max-width:900px) { section.compact,section.wide { grid-column:span 6; } .user-overview { grid-template-columns:repeat(3,minmax(0,1fr)); } }
     @media (max-width:700px) { html,body { height:auto; min-height:100%; } body { overflow-y:auto; } main { width:min(calc(100% - 20px),720px); height:auto; min-height:100dvh; overflow:visible; padding:12px 0 18px; } .tab-panels { display:block; flex:0 0 auto; min-height:0; } .tab-panel { width:100%; overflow:visible; } .global-alerts { max-height:24vh; } }
     @media (max-width:520px) { header { align-items:start; flex-direction:column; } .toolbar { flex-wrap:wrap; } .tab-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } main { width:calc(100% - 20px); } section.compact,section.wide { grid-column:1/-1; } section { padding:12px; } th,td { padding:6px 4px; } .user-overview { grid-template-columns:repeat(2,minmax(0,1fr)); } .user-card:last-child { grid-column:1/-1; } .history-toolbar { align-items:flex-start; flex-direction:column; } }
@@ -42,7 +43,7 @@
   <div id="global-alerts" class="global-alerts" role="region" aria-label="Dashboard alerts" aria-live="polite" aria-relevant="additions"></div>
   <div class="tab-panels">
     <div id="panel-overview" class="tab-panel" role="tabpanel" aria-labelledby="tab-overview" tabindex="0">
-      <div id="user-overview" class="user-overview" aria-label="Staking overview"></div>
+      <div id="user-overview" class="user-overview" aria-label="Operational overview"></div>
       <div id="user-status" class="user-status"></div>
       <div id="dashboard-content" class="grid"></div>
       <div id="overview-intelligence-content" class="grid"></div>
@@ -80,6 +81,21 @@
   const tabPanels = new Map(tabs.map(tab => [tab.id, document.getElementById(tab.getAttribute('aria-controls'))]));
   let selectedPeriod = '24h';
   let currentSnapshot = initialSnapshot;
+  const endpointPaths = {
+    overview: () => '/api/intelligence/overview',
+    performance: () => `/api/intelligence/performance?period=${encodeURIComponent(selectedPeriod)}&limit=200`,
+    rewards: () => '/api/intelligence/rewards?limit=20',
+    blocks: () => '/api/intelligence/blocks?active=true&limit=20',
+    collector: () => '/api/intelligence/collector',
+    history: () => '/api/intelligence/history'
+  };
+  const endpointStates = Object.fromEntries(Object.keys(endpointPaths).map(name => [name, {phase:'LOADING',data:null,successfulAt:null,error:null}]));
+  let statusPhase = 'LOADING';
+  let statusSuccessfulAt = initialSnapshot.updated_at || null;
+  let refreshPromise = null;
+  let performanceRefreshPromise = null;
+  let performanceRefreshQueued = false;
+  const requestTimeoutMs = 8000;
   function activateTab(tab, moveFocus = false) {
     tabs.forEach(candidate => {
       const selected = candidate === tab;
@@ -123,6 +139,31 @@
     });
     globalAlerts.hidden = alerts.length === 0;
   }
+  function endpointWarnings() {
+    const warnings=[];
+    if (statusPhase==='STALE' || statusPhase==='UNAVAILABLE') warnings.push({
+      source:'Dashboard status',status:'ERROR',
+      message:`The latest status request failed. Displayed values are from ${localDate(statusSuccessfulAt)}.`
+    });
+    else if (statusPhase==='PARTIAL') warnings.push({source:'Dashboard status',status:'WARN',message:`The latest status response reports ${currentSnapshot.status}. Review its component states below.`});
+    const labels={overview:'Staking intelligence',performance:'Staking performance',rewards:'Reward history',blocks:'Chain history',collector:'Collector health',history:'Wallet history indexing'};
+    Object.entries(endpointStates).forEach(([name,state])=>{
+      if (!['STALE','UNAVAILABLE','PARTIAL'].includes(state.phase)) return;
+      warnings.push({source:labels[name],status:state.phase==='UNAVAILABLE'?'ERROR':'WARN',message:
+        state.phase==='STALE'?`The latest request failed. Showing the last successful response from ${localDate(state.successfulAt)}.`:
+        state.phase==='UNAVAILABLE'?'This panel could not retrieve data. It will retry on the next refresh.':'This panel contains partial or incomplete data.'});
+    });
+    const run=endpointStates.collector.data?.data?.last_run||{};
+    if (['ERROR','UNKNOWN','PARTIAL'].includes(String(run.status||'').toUpperCase())) warnings.push({
+      source:'Collector run',status:run.status==='ERROR'?'ERROR':'WARN',message:run.error_message||`Latest collector run status: ${run.status}.`
+    });
+    const records=endpointStates.rewards.data?.data;
+    if (Array.isArray(records) && records.some(record=>
+      ['PARTIAL','UNKNOWN','UNVERIFIED','ORPHANED'].includes(String(record.status||'').toUpperCase()) || record.data_completeness!=='COMPLETE')) warnings.push({
+        source:'Reward history',status:'WARN',message:'Some reward records are incomplete or unverified. Review lifecycle and completeness in History.'
+      });
+    return warnings;
+  }
   const label = value => String(value).replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
   function display(value, key = '') {
     if (value === null || value === undefined || value === '') return 'N/A';
@@ -153,42 +194,51 @@
     const grouped=whole.replace(/\B(?=(\d{3})+(?!\d))/g,' ');
     return `${negative?'-':''}${grouped}${fraction?','+fraction:''} GHOST`;
   };
-  const localDate = value => { if(!value) return 'N/A'; const parts=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(value)); const p=Object.fromEntries(parts.map(x=>[x.type,x.value])); return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`; };
+  const localDate = value => { if(!value) return 'N/A'; const date=new Date(value); if(!Number.isFinite(date.getTime())) return 'N/A'; const parts=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(date); const p=Object.fromEntries(parts.map(x=>[x.type,x.value])); return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`; };
   function renderUserOverview(snapshot) {
-    const d=snapshot.data||{}, wallet=d.wallet?.data||{}, mine=wallet.balances?.mine||{}, stake=d.staking?.data||{}, intel=stake.intelligence||{}, overviewState=window.intelligenceOverview||{};
-    const rewards=overviewState.rewards||{};
-    const stakingStatus=stake.staking==null?'N/A':stake.staking?'Active':'Inactive';
-    const cards=[['Total Wallet Balance',atomicGhost(wallet.total_balance_atomic),'Verified wallet-owned holdings, including staked funds.'],['Active Staking Weight',atomicGhost(stake.wallet_weight),'Wallet weight currently eligible for staking.'],['Network Share',percent(intel.wallet_share_percent),'Wallet weight as a percentage of network stake weight.'],['Confirmed Rewards',atomicGhost(rewards.confirmed),'Matured, complete wallet rewards only.'],['Expected Block Time',stake.expected_time==null?'N/A':`${seconds(stake.expected_time)} (estimate)`,'Statistical estimate, not a guarantee.']];
+    const d=snapshot.data||{}, core=d.status?.data||{}, chain=core.blockchain||{}, wallet=d.wallet?.data||{}, stake=d.staking?.data||{};
+    const collector=endpointStates.collector;
+    const sync=chain.initial_block_download===true?'Syncing':chain.initial_block_download===false?'Synced':'Unknown';
+    const staking=stake.staking===true?'Ready':stake.staking===false?'Not staking':text(wallet.readiness,'Unknown');
+    const collectorRun=String(collector.data?.data?.last_run?.status||'').toUpperCase();
+    const collectorValue=['ERROR','UNKNOWN','PARTIAL','RUNNING'].includes(collectorRun)?collectorRun:
+      collector.phase==='STALE'?'STALE':collector.phase==='UNAVAILABLE'?'UNAVAILABLE':collector.phase==='LOADING'?'LOADING':text(collector.data?.status,'UNKNOWN');
+    const cards=[
+      ['Ghost Core',text(d.service?.data?.activeState,'UNKNOWN'),'Node service state.'],
+      ['Blockchain',sync,'Synchronization state from the latest status response.'],
+      ['Staking readiness',staking,'Wallet readiness and current staking state.'],
+      ['Collector health',collectorValue,'Detailed run diagnostics are in this overview.']
+    ];
     userOverview.replaceChildren(); cards.forEach(([title,value,help])=>{const card=document.createElement('article');card.className='user-card';const h=document.createElement('h2');h.textContent=title;const v=document.createElement('div');v.className='user-value';v.textContent=value;const p=document.createElement('div');p.className='user-help';p.textContent=help;card.append(h,v,p);userOverview.appendChild(card);});
-    userStatus.textContent=`Mode: ${text(d.first_run?.mode)} · Node: ${text(d.service?.data?.activeState)} · Collector: ${text(overviewState.collector_status||'Historical status available below')} · Updated: ${localDate(snapshot.updated_at)}`;
+    userStatus.textContent=`Mode: ${text(d.first_run?.mode)} · Wallet readiness: ${text(wallet.readiness)} · Updated: ${localDate(snapshot.updated_at)}`;
   }
   function rows(dl, entries) { entries.forEach(([key, value]) => { const dt=document.createElement('dt'), dd=document.createElement('dd'); dt.textContent=key; dd.textContent=value; dl.append(dt,dd); }); }
   function section(title, status, entries, className='wide') { const el=document.createElement('section'); el.id=title.toLowerCase().replaceAll(' ','-'); el.className=className; const h=document.createElement('h2'); h.textContent=title+' '; const b=document.createElement('span'); b.className=`badge ${status||'UNKNOWN'}`; b.textContent=status||'N/A'; h.appendChild(b); el.appendChild(h); const dl=document.createElement('dl'); rows(dl,entries); el.appendChild(dl); return el; }
   function peerDetails(peers) { const details=document.createElement('details'); details.className='peer-details'; const summary=document.createElement('summary'); summary.textContent=`Peer Details (${peers.length})`; details.appendChild(summary); const wrap=document.createElement('div'); wrap.className='table-wrap'; const table=document.createElement('table'); table.innerHTML='<thead><tr><th>Type</th><th>Direction</th><th>Ping</th><th>Client</th><th>Protocol</th></tr></thead>'; const body=document.createElement('tbody'); peers.forEach(peer=>{ const tr=document.createElement('tr'); [text(peer.connection_type), peer.inbound===true?'Inbound':peer.inbound===false?'Outbound':'N/A', peer.ping_time_ms==null?'N/A':`${peer.ping_time_ms} ms`, text(peer.subversion), text(peer.protocol_version)].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td);}); body.appendChild(tr); }); table.appendChild(body); wrap.appendChild(table); details.appendChild(wrap); return details; }
   function render(snapshot) {
     currentSnapshot = snapshot;
-    dashboardStatus.textContent = snapshot.status || 'UNKNOWN';
-    dashboardStatus.className = `badge ${snapshot.status || 'UNKNOWN'}`;
+    dashboardStatus.textContent = ['STALE','UNAVAILABLE'].includes(statusPhase) ? statusPhase : (snapshot.status || 'UNKNOWN');
+    dashboardStatus.className = `badge ${['STALE','UNAVAILABLE'].includes(statusPhase) ? 'WARN' : snapshot.status || 'UNKNOWN'}`;
     content.replaceChildren();
     stakingContent.replaceChildren();
     systemContent.replaceChildren();
     renderUserOverview(snapshot);
-    renderGlobalAlerts(snapshot);
+    renderGlobalAlerts(snapshot,endpointWarnings());
     const d=snapshot.data||{}, core=d.status?.data||{}, chain=core.blockchain||{}, net=core.network||{}, system=d.system?.data||{}, service=d.service?.data||{}, wallet=d.wallet?.data||{}, network=d.network?.data||{};
     content.append(section('Blockchain',d.status?.status,[['Block height',chain.blocks==null?'N/A':Number(chain.blocks).toLocaleString()],['Headers',chain.headers==null?'N/A':Number(chain.headers).toLocaleString()],['Sync progress',progress(chain.verification_progress)],['Initial block download',chain.initial_block_download==null?'N/A':chain.initial_block_download?'Yes':'No'],['Ghost Core version',text(net.version)]],'wide'));
     const ping=network.ping_summary||{}; const protocols=Array.isArray(network.protocol_versions)?network.protocol_versions.join(', '):'N/A';
     systemContent.append(section('Network',d.network?.status,[['Total peers',text(network.connections?.total)],['Inbound',text(network.connections?.inbound)],['Outbound',text(network.connections?.outbound)],['Ping min / avg / max',`${text(ping.min_ms)} / ${text(ping.avg_ms)} / ${text(ping.max_ms)} ms`],['Protocol version',protocols]],'wide'));
     systemContent.append(section('System',d.system?.status,[['CPU',percent(system.cpu?.usage_percent)],['RAM used / total',`${bytes(system.memory?.used?.bytes)} / ${bytes(system.memory?.total?.bytes)} (${percent(system.memory?.usage_percent)})`],['SWAP used / total',`${bytes(system.swap?.used?.bytes)} / ${bytes(system.swap?.total?.bytes)} (${percent(system.swap?.usage_percent)})`],['Disk used / total',`${bytes(system.disk?.used?.bytes)} / ${bytes(system.disk?.total?.bytes)} (${percent(system.disk?.usage_percent)})`],['Uptime',seconds(system.uptime?.seconds)],['Hostname',text(system.hostname)]],'wide'));
-    content.append(section('Service',d.service?.status,[['Service',text(service.service)],['Active',text(service.activeState)],['Substate',text(service.subState)]],'compact'));
-    content.append(section('First-run readiness',d.first_run?.status,[['Operating mode',text(d.first_run?.mode)],['Wallet readiness',text(d.first_run?.wallet_readiness)],['Staking monitoring',text(d.first_run?.staking_monitoring)],['Backup guidance',text(d.first_run?.backup_status)],['Dashboard bind',text(d.first_run?.dashboard_bind)],['Read-only',d.first_run?.read_only==null?'N/A':d.first_run.read_only?'Yes':'No']],'wide'));
-    const stake=d.staking?.data||{}, intelligence=stake.intelligence||{}; const stakingStatus=stake.staking==null?'N/A':stake.staking?'Active':'Inactive'; const mine=wallet.balances?.mine||{}, mineAtomic=wallet.balances_atomic||{}; const balanceRows=[['Name',text(wallet.wallet_name)],['Loaded',wallet.loaded==null?'N/A':wallet.loaded?'Yes':'NOT LOADED'],['Total wallet balance',atomicGhost(wallet.total_balance_atomic)],['Trusted plain',atomicGhost(mineAtomic.trusted)],['Blind trusted',atomicGhost(mineAtomic.blind_trusted)],['Anon trusted',atomicGhost(mineAtomic.anon_trusted)],['Unconfirmed',text(mine.untrusted_pending)],['Immature',atomicGhost(mineAtomic.immature)],['Staked Balance',atomicGhost(mineAtomic.staked)],['Staking Status',stakingStatus],['Active Staking Weight',atomicGhost(stake.wallet_weight)],['Minimum Stake Depth',text(stake.minstakeabledepth)],['Encryption',text(wallet.encryption)]];
+    systemContent.append(section('Service diagnostics',d.service?.status,[['Service',text(service.service)],['Active',text(service.activeState)],['Substate',text(service.subState)]],'compact'));
+    const stake=d.staking?.data||{}; const stakingStatus=stake.staking==null?'N/A':stake.staking?'Active':'Inactive'; const mine=wallet.balances?.mine||{}, mineAtomic=wallet.balances_atomic||{}; const balanceRows=[['Name',text(wallet.wallet_name)],['Loaded',wallet.loaded==null?'N/A':wallet.loaded?'Yes':'NOT LOADED'],['Total wallet balance',atomicGhost(wallet.total_balance_atomic)],['Trusted plain',atomicGhost(mineAtomic.trusted)],['Blind trusted',atomicGhost(mineAtomic.blind_trusted)],['Anon trusted',atomicGhost(mineAtomic.anon_trusted)],['Unconfirmed',text(mine.untrusted_pending)],['Immature',atomicGhost(mineAtomic.immature)],['Staked Balance',atomicGhost(mineAtomic.staked)],['Staking Status',stakingStatus],['Minimum Stake Depth',text(stake.minstakeabledepth)],['Encryption',text(wallet.encryption)]];
     balanceRows.push(['Readiness',text(wallet.readiness)],['Monitoring mode',text(wallet.monitoring_mode)]);
     stakingContent.append(section('Wallet',d.wallet?.status,balanceRows,'wide'));
+    stakingContent.append(section('First-run readiness',d.first_run?.status,[['Operating mode',text(d.first_run?.mode)],['Wallet readiness',text(d.first_run?.wallet_readiness)],['Staking monitoring',text(d.first_run?.staking_monitoring)],['Backup guidance',text(d.first_run?.backup_status)],['Dashboard bind',text(d.first_run?.dashboard_bind)],['Read-only',d.first_run?.read_only==null?'N/A':d.first_run.read_only?'Yes':'No']],'wide'));
     stakingContent.append(section('Staking',d.staking?.status,[['Enabled',stake.enabled==null?'N/A':stake.enabled?'Yes':'No'],['Staking',stakingStatus],['Cause',text(stake.cause_description||stake.cause)],['Active staking weight',atomicGhost(stake.wallet_weight)],['Network weight',atomicGhost(stake.network_weight)],['Minimum stake depth',text(stake.minstakeabledepth)],['Expected time',expected(stake.expected_time)+' (estimate)'],['Difficulty',stake.difficulty==null?'N/A':Number(stake.difficulty).toLocaleString('pl-PL',{maximumFractionDigits:4})],['Year reward rate',stake.percent_year_reward==null?'N/A':`${stake.percent_year_reward}% (not guaranteed APY)`]],'wide'));
-    stakingContent.append(section('Staking Intelligence',d.staking?.status,[['Wallet share',percent(intelligence.wallet_share_percent)],['Chance in 24 hours',percent(intelligence.probability_24h_percent)],['Chance in 7 days',percent(intelligence.probability_7d_percent)],['Chance in 30 days',percent(intelligence.probability_30d_percent)],['History',intelligence.historical_data_available?'Available':'N/A'],['Method',intelligence.probability_24h_percent==null?'N/A':'Statistical estimate; not guaranteed']], 'wide'));
+    const intelligence=stake.intelligence||{};
+    stakingContent.append(section('Staking probabilities',d.staking?.status,[['Wallet share',percent(intelligence.wallet_share_percent)],['Chance in 24 hours',percent(intelligence.probability_24h_percent)],['Chance in 7 days',percent(intelligence.probability_7d_percent)],['Chance in 30 days',percent(intelligence.probability_30d_percent)],['History',intelligence.historical_data_available?'Available':'N/A'],['Method',intelligence.probability_24h_percent==null?'N/A':'Statistical estimate; not guaranteed']],'wide'));
     if(Array.isArray(network.peers)) { const peerSection=section('Network peers',d.network?.status,[['Peer count',text(network.peer_count)]],'full'); peerSection.appendChild(peerDetails(network.peers)); systemContent.append(peerSection); }
-    updated.textContent = `Updated ${localDate(snapshot.updated_at)}`;
-    connection.textContent = 'API connected'; connection.className = 'connection ok';
+    updated.textContent = `Last successful status ${localDate(statusSuccessfulAt || snapshot.updated_at)}`;
   }
   function intelligenceSection(id, title, status, entries, className='wide') {
     const el=document.createElement('section'); el.id=id; el.className=className; const h=document.createElement('h2'); h.textContent=title+' '; const b=document.createElement('span'); b.className=`badge ${status||'UNKNOWN'}`; b.textContent=status||'N/A'; h.appendChild(b); el.appendChild(h); const dl=document.createElement('dl'); rows(dl, entries); el.appendChild(dl); return el;
@@ -202,66 +252,187 @@
   function intelligenceTable(title, records, columns) {
     const el=document.createElement('section'); el.className='full'; const h=document.createElement('h2'); h.textContent=title; el.appendChild(h); const wrap=document.createElement('div'); wrap.className='table-wrap intelligence-table'; const table=document.createElement('table'); const head=document.createElement('thead'); const tr=document.createElement('tr'); columns.forEach(c=>{const th=document.createElement('th');th.textContent=c.label;tr.appendChild(th);}); head.appendChild(tr); table.appendChild(head); const body=document.createElement('tbody'); (records||[]).forEach(row=>{const tr=document.createElement('tr');columns.forEach(c=>{const td=document.createElement('td');td.textContent=c.render?c.render(row):text(row[c.key]);if(c.titleKey&&row[c.titleKey])td.title=String(row[c.titleKey]);tr.appendChild(td);});body.appendChild(tr);}); table.appendChild(body); wrap.appendChild(table); el.appendChild(wrap); return el;
   }
-  function buildTimeFilters() { timeFilters.replaceChildren(); ['24h','7d','30d','90d','ALL'].forEach(period => { const button=document.createElement('button'); button.type='button'; button.textContent=period; button.dataset.period=period; button.setAttribute('aria-pressed', period===selectedPeriod ? 'true':'false'); button.addEventListener('click', async () => { selectedPeriod=period; buildTimeFilters(); await loadIntelligence(); }); timeFilters.appendChild(button); }); }
-  async function loadIntelligence() {
+  function endpointPhase(name, payload) {
+    const status=String(payload?.status||'').toUpperCase();
+    if (!status || ['ERROR','UNKNOWN','UNAVAILABLE'].includes(status)) return 'UNAVAILABLE';
+    if (['overview','collector','history'].includes(name) && (!payload.data || typeof payload.data!=='object' || Array.isArray(payload.data))) return 'UNAVAILABLE';
+    if (['performance','rewards','blocks'].includes(name) && !Array.isArray(payload.data)) return 'UNAVAILABLE';
+    if (['performance','rewards','blocks'].includes(name) && payload.data.some(record=>!record || typeof record!=='object' || Array.isArray(record))) return 'UNAVAILABLE';
+    if (status==='NOT STARTED') return 'EMPTY';
+    if (name==='performance' && (!payload.series || typeof payload.series!=='object' || Array.isArray(payload.series))) return 'UNAVAILABLE';
+    if (['PARTIAL','WARN'].includes(status)) return 'PARTIAL';
+    if (!['OK','COMPLETE','BASELINE ESTABLISHED','RUNNING','READY','MATURED'].includes(status)) return 'UNAVAILABLE';
+    if (['performance','rewards','blocks'].includes(name) && Array.isArray(payload.data) && payload.data.length===0) return 'EMPTY';
+    return 'OK';
+  }
+  function phaseNote(state) {
+    if (state.phase==='LOADING') return state.data ? `Refreshing; showing the last successful response from ${localDate(state.successfulAt)}.` : 'Loading data…';
+    if (state.phase==='STALE') return `Refresh failed. Showing the last successful response from ${localDate(state.successfulAt)}.`;
+    if (state.phase==='UNAVAILABLE') return 'Data is currently unavailable. This panel will retry on the next refresh.';
+    if (state.phase==='PARTIAL') return 'Some data or evidence is incomplete. Review the details below.';
+    if (state.phase==='EMPTY') return 'No records are available for this view yet.';
+    return '';
+  }
+  function appendEndpointPanel(container,id,title,state,renderer) {
+    const panel=document.createElement('section'); panel.id=id; panel.className='full endpoint-panel';
+    const heading=document.createElement('h2'); heading.textContent=`${title} `;
+    const badge=document.createElement('span'); const label=state.phase==='OK'?(state.data?.status||'OK'):state.phase==='EMPTY'&&state.data?.status==='NOT STARTED'?'NOT STARTED':state.phase;
+    const badgeClass=['OK','COMPLETE','BASELINE ESTABLISHED','MATURED'].includes(label)?'OK':['ERROR','UNKNOWN','UNAVAILABLE'].includes(label)?'ERROR':'WARN';
+    badge.className=`badge ${badgeClass}`; badge.textContent=label; heading.appendChild(badge); panel.appendChild(heading);
+    const noteText=phaseNote(state);
+    if (noteText) { const note=document.createElement('p'); note.className=`panel-state-note ${state.phase.toLowerCase()}`; note.textContent=noteText; panel.appendChild(note); }
+    if (state.data && state.phase!=='UNAVAILABLE') renderer(state.data,panel);
+    container.appendChild(panel);
+  }
+  function renderIntelligence() {
+    overviewIntelligenceContent.replaceChildren(); stakingIntelligenceContent.replaceChildren(); historyContent.replaceChildren();
+    const overview=endpointStates.overview, performance=endpointStates.performance, rewards=endpointStates.rewards;
+    const blocks=endpointStates.blocks, health=endpointStates.collector, history=endpointStates.history;
+    appendEndpointPanel(overviewIntelligenceContent,'chain-baseline','Chain baseline',overview,(payload,panel)=>{
+      const state=payload.data?.chain_state;
+      panel.append(intelligenceSection('chain-monitoring','Live chain monitoring',payload.status,[
+        ['Baseline',state?'BASELINE ESTABLISHED':'NOT STARTED'],['Initial height',text(state?.tip_height)],['Initial hash',text(state?.tip_hash)],
+        ['Monitoring','Forward-only from the established baseline'],['Historical wallet indexing','Tracked separately; this baseline is not rewound']
+      ],'wide'));
+    });
+    appendEndpointPanel(stakingIntelligenceContent,'staking-reward-summary','Reward summary',overview,(payload,panel)=>{
+      const data=payload.data||{}, summary=data.rewards||{};
+      panel.append(intelligenceSection('rewards-intelligence','Reward summary',payload.status,[
+        ['Confirmed',text(summary.confirmed)],['Pending',text(summary.pending)],['Orphaned',text(summary.orphaned)],
+        ['Spent',text(summary.spent)],['Unverified',text(summary.unverified)],['Last snapshot',localDate(data.last_snapshot)],['Accounting','Only MATURED + COMPLETE is confirmed income']
+      ],'wide'));
+    });
+    appendEndpointPanel(overviewIntelligenceContent,'chain-monitoring-state','Chain monitoring',blocks,(payload,panel)=>{
+      const b=payload.blocks||{}, txc=payload.tx_completeness||{};
+      panel.append(intelligenceSection('chain-monitoring-metrics','Observed chain activity',payload.status,[
+        ['Observed',text(b.observed_blocks)],['Active chain',text(b.active_chain_blocks)],['Orphaned',text(b.orphaned_blocks)],
+        ['Proof of Stake',text(b.pos_blocks)],['Wallet staking blocks',text(b.wallet_stake_blocks)],['Reorganizations',text(b.reorg_count)],
+        ['Records loaded',String(payload.data?.length||0)],['TX completeness',txc.percent==null?'N/A':`${txc.percent}%`],
+        ['Active blocks with TX count',text(txc.complete_blocks)],['Active blocks missing TX count',text(txc.incomplete_blocks)],
+        ['TX meaning','Block transactions include technical and staking transactions; not transfers only']
+      ],'wide'));
+    });
+    appendEndpointPanel(overviewIntelligenceContent,'collector-health','Collector health',health,(payload,panel)=>{
+      const data=payload.data||{}, run=data.last_run||{}, runStatus=String(run.status||'').toUpperCase();
+      const badge=panel.querySelector('h2 .badge');
+      if (['ERROR','UNKNOWN','PARTIAL'].includes(runStatus)) { badge.textContent=runStatus; badge.className=`badge ${runStatus==='ERROR'?'ERROR':'WARN'}`; }
+      panel.append(intelligenceSection('collector-run-details','Latest collector run',runStatus||payload.status,[
+        ['Status',text(run.status,payload.status)],['Last run',localDate(run.finished_at)],['Last successful run',localDate(data.last_successful_run?.finished_at)],
+        ['Last scanned height',text(data.chain_state?.last_scanned_height)],['Database',data.database_bytes==null?'N/A':bytes(data.database_bytes)],
+        ['SQLite',text(data.sqlite_integrity)],['Last error',text(run.error_message)]
+      ],'wide'));
+    });
+    appendEndpointPanel(historyContent,'history-indexing','Historical wallet indexing',history,(payload,panel)=>{
+      const data=payload.data||{}, limit=data.limit_reached?'Reached; wallet history remains partial':'Not reached';
+      const outcome=payload.status==='UNAVAILABLE'?'UNAVAILABLE at last attempt':payload.status==='COMPLETE'?'Wallet RPC pagination reached its end':payload.status==='PARTIAL'?'Partial scan; more work or evidence is pending':'Not started';
+      panel.append(intelligenceSection('history-indexing-details','Indexing progress',payload.status,[
+        ['Checkpoint outcome',outcome],['Last checkpoint update',localDate(data.updated_at)],['Completed pages in current scan',text(data.pages_scanned)],
+        ['Next page offset',text(data.next_skip)],['Entry cursor within page',text(data.entry_cursor)],['Unresolved candidates',text(data.unresolved_count)],
+        ['Pagination cap',limit],['Coverage',text(data.coverage_note)],['Reward timestamps','Historical block time is separate from the time a record was stored']
+      ],'full'));
+    });
+    appendEndpointPanel(historyContent,'performance-history','Staking performance',performance,(payload,panel)=>{
+      panel.append(intelligenceSection('performance-summary','Performance data',payload.status,[
+        ['Analysis period',selectedPeriod],['Snapshots',String(payload.data?.length||0)],['Source','SQLite staking_snapshots'],['Missing data','Shown as N/A; no interpolation']
+      ],'wide'));
+      const charts=document.createElement('section'); charts.className='full'; const title=document.createElement('h2'); title.textContent='Historical charts'; charts.appendChild(title);
+      const grid=document.createElement('div'); grid.className='chart-grid';
+      [['Network stake weight','network_weight'],['Difficulty','difficulty'],['Expected time','expected_time'],['Cumulative confirmed rewards','cumulative_confirmed_rewards']].forEach(([name,key])=>grid.appendChild(chart(name,payload.series?.[key])));
+      charts.appendChild(grid); panel.appendChild(charts);
+    });
+    appendEndpointPanel(historyContent,'reward-history','Reward history',rewards,(payload,panel)=>{
+      if (endpointStates.rewards.phase==='EMPTY') { const empty=document.createElement('p'); empty.textContent='No staking reward records have been recorded.'; panel.appendChild(empty); }
+      panel.append(intelligenceTable('Reward records',payload.data,[
+        {label:'Reward time',render:r=>localDate(r.event_time)},{label:'Recorded at',render:r=>localDate(r.created_at)},
+        {label:'Lifecycle',key:'status'},{label:'Completeness',key:'data_completeness'},
+        {label:'Wallet reward',render:r=>atomicGhost(r.wallet_reward_atomic)},{label:'Block reward',render:r=>atomicGhost(r.block_reward_atomic)},
+        {label:'Treasury',render:r=>atomicGhost(r.treasury_reward_atomic)},{label:'GVR',render:r=>atomicGhost(r.gvr_reward_atomic)},{label:'Source',key:'source_rpc'}
+      ]));
+    });
+    appendEndpointPanel(historyContent,'chain-history','Chain history',blocks,(payload,panel)=>{
+      if (endpointStates.blocks.phase==='EMPTY') { const empty=document.createElement('p'); empty.textContent='No chain monitoring records are available.'; panel.appendChild(empty); }
+      panel.append(intelligenceTable('Chain monitoring records',payload.data,[
+        {label:'Height',key:'height'},{label:'Time',key:'block_time_display'},{label:'Hash',key:'hash',titleKey:'hash'},
+        {label:'Active',key:'active_label'},{label:'TX',key:'tx_count_display'},{label:'Coinstake',key:'coinstake_txid',titleKey:'coinstake_txid'}
+      ]));
+    });
+    renderUserOverview(currentSnapshot);
+    renderGlobalAlerts(currentSnapshot,endpointWarnings());
+  }
+  function setEndpointResult(name,result) {
+    const previous=endpointStates[name];
+    if (result.status==='fulfilled') {
+      const payload=result.value, phase=endpointPhase(name,payload);
+      if (phase!=='UNAVAILABLE') endpointStates[name]={phase,data:payload,successfulAt:new Date().toISOString(),error:null};
+      else endpointStates[name]=previous.data?{phase:'STALE',data:previous.data,successfulAt:previous.successfulAt,error:'Endpoint unavailable'}:{phase:'UNAVAILABLE',data:null,successfulAt:null,error:'Endpoint unavailable'};
+    } else endpointStates[name]=previous.data?{phase:'STALE',data:previous.data,successfulAt:previous.successfulAt,error:'Request failed'}:{phase:'UNAVAILABLE',data:null,successfulAt:null,error:'Request failed'};
+  }
+  async function fetchJson(path) {
+    const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),requestTimeoutMs);
     try {
-      const fetchJson = async path => {
-        const response = await fetch(path, {cache:'no-store'});
-        if (!response.ok) throw new Error('Intelligence API unavailable');
-        return response.json();
-      };
-      const [overview, performance, rewards, blocks, health, history] = await Promise.all([
-        fetchJson('/api/intelligence/overview'),
-        fetchJson(`/api/intelligence/performance?period=${encodeURIComponent(selectedPeriod)}&limit=200`),
-        fetchJson('/api/intelligence/rewards?limit=20'),
-        fetchJson('/api/intelligence/blocks?active=true&limit=20'),
-        fetchJson('/api/intelligence/collector'),
-        fetchJson('/api/intelligence/history')
-      ]);
-      overviewIntelligenceContent.replaceChildren(); stakingIntelligenceContent.replaceChildren(); historyContent.replaceChildren();
-      const o=overview.data||{}, r=o.rewards||{}, b=o.blocks||{};
-      window.intelligenceOverview={...o,collector_status:health.status};
-      renderUserOverview(currentSnapshot);
-      const results=[['Staking intelligence',overview],['Performance',performance],['Rewards',rewards],['Chain history',blocks],['Collector health',health],['Wallet history',history]];
-      const warningStatuses=new Set(['ERROR','UNKNOWN','UNAVAILABLE','PARTIAL','WARN']);
-      const warnings=results.filter(([,result])=>warningStatuses.has(String(result.status||'').toUpperCase()))
-        .map(([source,result])=>({source,status:result.status,message:result.message||`${source} data needs attention. Review the corresponding tab.`}));
-      const uncertainRewards=(rewards.data||[]).some(record=>
-        ['PARTIAL','UNKNOWN','UNVERIFIED','ORPHANED'].includes(String(record.status||'').toUpperCase()) ||
-        record.data_completeness!=='COMPLETE');
-      if(uncertainRewards) warnings.push({source:'Reward history',status:'WARN',message:'Some reward records are incomplete or unverified. Review their lifecycle and completeness in History.'});
-      renderGlobalAlerts(currentSnapshot,warnings);
-      stakingIntelligenceContent.append(intelligenceSection('staking-snapshot','Staking Intelligence',overview.status,[['Last snapshot',text(o.last_snapshot)],['Status',text(overview.status)],['Wallet weight',text(o.staking?.wallet_weight)],['Network weight',text(o.staking?.network_weight)],['Difficulty',text(o.staking?.difficulty)],['Expected time',text(o.staking?.expected_time_seconds)]],'wide'));
-      const rewardMessage = rewards.data?.length ? `Records: ${rewards.data.length}` : 'No staking rewards recorded yet. Waiting for the first confirmed Coinstake.';
-      stakingIntelligenceContent.append(intelligenceSection('rewards-intelligence','Rewards Intelligence',overview.status,[['Confirmed',text(r.confirmed)],['Pending',text(r.pending)],['Orphaned',text(r.orphaned)],['Spent',text(r.spent)],['Unverified',text(r.unverified)],['State',rewardMessage]],'wide'));
-      const baseline = o.chain_state;
-      const txc=blocks.tx_completeness||{}; const blockEntries = [['Status', baseline ? 'BASELINE ESTABLISHED' : 'NOT STARTED'],['Initial height',text(baseline?.tip_height)],['Initial hash',text(baseline?.tip_hash)],['Historical wallet indexing','Shown separately; the live chain baseline is not rewound'],['Monitoring',baseline?'Block monitoring starts after baseline':'Waiting for baseline']].concat(b.observed_blocks ? [['Observed',text(b.observed_blocks)],['Active chain',text(b.active_chain_blocks)],['Orphaned',text(b.orphaned_blocks)],['PoS',text(b.pos_blocks)],['Wallet staking blocks',text(b.wallet_stake_blocks)],['Reorganizations',text(b.reorg_count)],['Records loaded',String(blocks.data?.length||0)]] : []).concat([['TX completeness',txc.percent==null?'N/A':`${txc.percent}%`],['Active blocks with TX count',text(txc.complete_blocks)],['Active blocks missing TX count',text(txc.incomplete_blocks)],['TX meaning','Block transactions, including technical and staking transactions; not transfers only']]);
-      overviewIntelligenceContent.append(intelligenceSection('chain-monitoring','Chain Monitoring',overview.status,blockEntries,'wide'));
-      const healthStatus = health.data?.last_run?.status === 'RUNNING' ? 'RUNNING' : (health.status||'NOT STARTED');
-      overviewIntelligenceContent.append(intelligenceSection('collector-health','Collector Health',healthStatus,[['Status',text(healthStatus)],['Last run',text(health.data?.last_run?.finished_at)],['Last successful run',text(health.data?.last_successful_run?.finished_at)],['Last scanned height',text(health.data?.chain_state?.last_scanned_height)],['Database',health.data?.database_bytes==null?'N/A':bytes(health.data.database_bytes)],['SQLite',text(health.data?.sqlite_integrity)],['Last error',text(health.data?.last_run?.error_message)]],'wide'));
-      const historyData=history.data||{}; const historyLimit=historyData.limit_reached?'Reached; wallet history remains partial':'Not reached'; const historyOutcome=history.status==='UNAVAILABLE'?'UNAVAILABLE at last attempt':history.status==='COMPLETE'?'Wallet RPC pagination reached its end':history.status==='PARTIAL'?'Partial scan; more work or evidence is pending':'Not started';
-      historyContent.append(intelligenceSection('history-indexing','Historical Wallet Indexing',history.status,[['Checkpoint outcome',historyOutcome],['Last checkpoint update',localDate(historyData.updated_at)],['Completed pages in current scan',text(historyData.pages_scanned)],['Next page offset',text(historyData.next_skip)],['Entry cursor within page',text(historyData.entry_cursor)],['Unresolved candidates',text(historyData.unresolved_count)],['Pagination cap',historyLimit],['Coverage',text(historyData.coverage_note)],['Reward timestamps','Historical block time is separate from the time a record was stored']],'full'));
-      historyContent.append(intelligenceSection('performance-history','Staking Performance',performance.status,[['Analysis period',selectedPeriod],['Snapshots',String(performance.data?.length||0)],['Source','SQLite staking_snapshots'],['Missing data','Shown as N/A; no interpolation']],'wide'));
-      const charts=document.createElement('section'); charts.className='full'; const chartTitle=document.createElement('h2'); chartTitle.textContent='Historical Charts'; charts.appendChild(chartTitle); const grid=document.createElement('div'); grid.className='chart-grid'; const names=[['Network stake weight','network_weight'],['Difficulty','difficulty'],['Expected time','expected_time'],['Cumulative confirmed rewards','cumulative_confirmed_rewards']]; names.forEach(([title,key])=>grid.appendChild(chart(title,performance.series?.[key]))); charts.appendChild(grid); historyContent.append(charts);
-      historyContent.append(intelligenceTable('Reward History',rewards.data,[{label:'Reward time',render:r=>localDate(r.event_time)},{label:'Recorded at',render:r=>localDate(r.created_at)},{label:'Lifecycle',key:'status'},{label:'Completeness',key:'data_completeness'},{label:'Wallet reward',render:r=>atomicGhost(r.wallet_reward_atomic)},{label:'Block reward',render:r=>atomicGhost(r.block_reward_atomic)},{label:'Treasury',render:r=>atomicGhost(r.treasury_reward_atomic)},{label:'GVR',render:r=>atomicGhost(r.gvr_reward_atomic)},{label:'Source',key:'source_rpc'}]));
-      historyContent.append(intelligenceTable('Chain Monitoring History',blocks.data,[{label:'Height',key:'height'},{label:'Time',key:'block_time_display'},{label:'Hash',key:'hash',titleKey:'hash'},{label:'Active',key:'active_label'},{label:'TX',key:'tx_count_display'},{label:'Coinstake',key:'coinstake_txid',titleKey:'coinstake_txid'}]));
-    } catch (_) {
-      stakingIntelligenceContent.replaceChildren(intelligenceSection('staking-intelligence-error','Staking Intelligence','ERROR',[['Status','Staking data unavailable']],'full'));
-      overviewIntelligenceContent.replaceChildren(intelligenceSection('collector-health','Collector Health','UNKNOWN',[['Status','Collector data unavailable']],'full'));
-      historyContent.replaceChildren(intelligenceSection('history-indexing','Historical Wallet Indexing','UNKNOWN',[['Status','Historical data unavailable']],'full'));
-      renderGlobalAlerts(currentSnapshot,[{source:'Intelligence API',status:'ERROR',message:'Staking, collector or history data is unavailable. Check this alert and retry.'}]);
-    }
+      const response=await fetch(path,{cache:'no-store',signal:controller.signal});
+      if (!response.ok) throw new Error('API request failed');
+      const payload=await response.json();
+      if (!payload || typeof payload!=='object') throw new Error('Invalid API response');
+      return payload;
+    } finally { clearTimeout(timer); }
   }
-  async function refreshData() {
-    refresh.disabled = true; connection.textContent = 'Updating…'; connection.className = 'connection';
-    try { const response = await fetch('/api/status', {cache: 'no-store'}); if (!response.ok) throw new Error('API unavailable'); render(await response.json()); await loadIntelligence(); }
-    catch (error) {
-      connection.textContent = 'API unavailable'; connection.className = 'connection error';
-      renderGlobalAlerts(currentSnapshot,[{source:'Dashboard API',status:'ERROR',message:'Node and wallet status could not be refreshed; displayed values may be stale.'}]);
-    }
-    finally { refresh.disabled = false; }
+  async function fetchEndpoint(name) {
+    const old=endpointStates[name]; endpointStates[name]={...old,phase:'LOADING'}; renderIntelligence();
+    try { setEndpointResult(name,{status:'fulfilled',value:await fetchJson(endpointPaths[name]())}); }
+    catch (_) { setEndpointResult(name,{status:'rejected'}); }
+    renderIntelligence();
   }
-  buildTimeFilters(); refresh.addEventListener('click', refreshData); render(initialSnapshot); loadIntelligence(); setInterval(refreshData, 30000);
+  async function refreshSelectedPerformance() {
+    if (refreshPromise) { await refreshPromise; return refreshSelectedPerformance(); }
+    if (performanceRefreshPromise) { performanceRefreshQueued=true; return performanceRefreshPromise; }
+    performanceRefreshPromise=(async()=>{
+      do {
+        performanceRefreshQueued=false;
+        await fetchEndpoint('performance');
+      } while (performanceRefreshQueued);
+    })().finally(()=>{performanceRefreshPromise=null;});
+    return performanceRefreshPromise;
+  }
+  function buildTimeFilters() {
+    timeFilters.replaceChildren(); ['24h','7d','30d','90d','ALL'].forEach(period=>{
+      const button=document.createElement('button'); button.type='button'; button.textContent=period; button.dataset.period=period;
+      button.setAttribute('aria-pressed',period===selectedPeriod?'true':'false');
+      button.addEventListener('click',()=>{selectedPeriod=period;buildTimeFilters();refreshSelectedPerformance();}); timeFilters.appendChild(button);
+    });
+  }
+  async function refreshAll() {
+    if (performanceRefreshPromise) await performanceRefreshPromise;
+    refresh.disabled=true; connection.textContent='Updating…'; connection.className='connection';
+    statusPhase='LOADING'; dashboardStatus.textContent='LOADING'; dashboardStatus.className='badge WARN';
+    Object.keys(endpointStates).forEach(name=>{endpointStates[name]={...endpointStates[name],phase:'LOADING'};});
+    renderIntelligence();
+    const names=Object.keys(endpointPaths), paths=['/api/status',...names.map(name=>endpointPaths[name]())];
+    const results=await Promise.allSettled(paths.map(path=>fetchJson(path)));
+    const status=results[0];
+    if (status.status==='fulfilled' && status.value && typeof status.value==='object') {
+      currentSnapshot=status.value;
+      statusPhase=String(currentSnapshot.status||'').toUpperCase()==='OK'?'OK':'PARTIAL';
+      statusSuccessfulAt=currentSnapshot.updated_at||new Date().toISOString(); render(currentSnapshot);
+    } else {
+      statusPhase=currentSnapshot?'STALE':'UNAVAILABLE';
+      dashboardStatus.textContent=statusPhase; dashboardStatus.className='badge WARN';
+      updated.textContent=`Last successful status ${localDate(statusSuccessfulAt)}`;
+    }
+    names.forEach((name,index)=>setEndpointResult(name,results[index+1]));
+    renderIntelligence();
+    const failed=Object.values(endpointStates).some(state=>['STALE','UNAVAILABLE','PARTIAL'].includes(state.phase));
+    if (statusPhase==='STALE'||statusPhase==='UNAVAILABLE') { connection.textContent='Status unavailable · showing last successful data'; connection.className='connection error'; }
+    else if (failed) { connection.textContent='Partial data · affected panels are marked'; connection.className='connection error'; }
+    else { connection.textContent='API connected'; connection.className='connection ok'; }
+    refresh.disabled=false;
+  }
+  function refreshData() {
+    if (refreshPromise) return refreshPromise;
+    refreshPromise=refreshAll().finally(()=>{refreshPromise=null;});
+    return refreshPromise;
+  }
+  buildTimeFilters(); refresh.addEventListener('click',refreshData); render(initialSnapshot); refreshData(); setInterval(refreshData,30000);
 </script>
 </body>
 </html>
