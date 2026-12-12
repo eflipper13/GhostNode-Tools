@@ -45,7 +45,8 @@ jobs:
             exit 1
           fi
           echo 'The browser assertion rejected the deliberate missing-tablist regression as expected.'
-      - run: python -m pytest -q
+      - name: Run full application test suite outside the Playwright event loop
+        run: GNT_QA_SKIP_BROWSER=1 python -m pytest -q
       - run: python -m compileall -q ghostnode scripts
       - run: git diff --check
       - name: reject local data artifacts
