@@ -22,6 +22,18 @@ the README stable-release reference, and the changelog after release approval.
 Only a separate, explicit publication approval authorizes the stable tag and
 GitHub Release.
 
+## Historical release metadata finding
+
+The published GitHub release is labeled `v0.3.2`, but its immutable annotated
+tag points to source whose `pyproject.toml`, `ghostnode.__version__`, and
+changelog identify package version `0.3.1`. Its GitHub release has no uploaded
+project artifacts; the two visible source downloads are GitHub-generated
+archives. Do not move or rewrite the published tag or release. A rollback to
+that release must be pinned to its reviewed commit and the installed CLI will
+report `0.3.1`; operators must verify both the tag SHA and actual package
+version. The next stable tag must point to a commit whose package metadata and
+changelog agree with `0.3.3`.
+
 ## Change set after v0.3.2
 
 The audit compared tag `v0.3.2` (peeled commit `e86d160`) with source baseline

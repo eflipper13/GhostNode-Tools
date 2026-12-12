@@ -4,6 +4,8 @@
 
 - Documented the stable-versus-development version policy and added validation
   for package metadata, dependency locks, and deterministic source archives.
+- Recorded the historical `v0.3.2` tag/package metadata mismatch and the
+  required SHA-based rollback verification; published history remains intact.
 - Removed unused dashboard formatting helpers that could invite approximate
   floating-point formatting for Ghost amounts. Exact atomic-unit formatting
   and displayed unconfirmed wallet balances remain unchanged.
