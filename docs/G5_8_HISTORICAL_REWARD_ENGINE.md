@@ -41,6 +41,13 @@ that verified principal from the wallet output. Missing or duplicate prevouts,
 uncertain ownership, inconsistent atomic values, or any extra or unexpected
 output keep the evidence incomplete.
 
+For PoS-shaped transactions, RPC-provided `output_class` labels are ignored.
+The adapter derives the principal class only after the combined-output checks
+pass. Each non-monetary output must independently match Ghost's carry-forward
+fields in the raw block response; a claimed `data` label alone is insufficient.
+This keeps principal from being counted as reward when classifications are
+missing, injected, or inconsistent with the transaction structure.
+
 ## Reorganizations and limits
 
 The history index is plan-scoped and is rebuilt after a chain-state change.
