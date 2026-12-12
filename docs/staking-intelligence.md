@@ -75,6 +75,27 @@ RPC count depends on whether a block is already known: a normal cycle uses
 uses bounded wallet-history and attribution reads; `getblockreward` is not
 required by the normal scanner.
 
+## Historical wallet indexing progress
+
+The dashboard's Historical Wallet Indexing section reads the private
+`wallet_history_scan` checkpoint through the read-only
+`/api/intelligence/history` endpoint. It reports checkpoint status, last update,
+pages completed during a partial scan, the current page and entry cursor,
+unresolved candidates, and whether the configured wallet-RPC pagination cap
+has been reached. A completed scan does not retain a page count, so the view
+shows that field as unavailable in the COMPLETE state. A missing
+database or checkpoint is shown as NOT STARTED; RPC failure is shown as
+UNAVAILABLE; unresolved evidence or a reached cap remains PARTIAL.
+
+This checkpoint describes only staking entries returned by wallet RPC. It
+does not prove complete blockchain-wide history, and the dashboard does not
+estimate a coverage percentage because the total wallet history size is
+unknown. Live block scanning, staking snapshots, and wallet-history recovery
+are presented separately. Reward tables show the historical block event time
+separately from the database record time so onboarding is not presented as a
+newly earned reward. The endpoint opens SQLite read-only and does not migrate or
+write the checkpoint.
+
 ## Runner and deployment
 
 The local runner is available as `python -m ghostnode collector`. It keeps the

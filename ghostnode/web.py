@@ -13,6 +13,7 @@ from ghostnode.config import Config
 from ghostnode.models.results import Result, Status
 from ghostnode.intelligence.views import blocks as intelligence_blocks
 from ghostnode.intelligence.views import collector as intelligence_collector
+from ghostnode.intelligence.views import history_progress as intelligence_history_progress
 from ghostnode.intelligence.views import overview as intelligence_overview
 from ghostnode.intelligence.views import performance as intelligence_performance
 from ghostnode.intelligence.views import rewards as intelligence_rewards
@@ -176,6 +177,10 @@ def create_app(config: Config | None = None, clock: Callable[[], datetime] | Non
     @app.get("/api/intelligence/collector")
     async def api_intelligence_collector():
         return intelligence_collector(_intelligence_path())
+
+    @app.get("/api/intelligence/history")
+    async def api_intelligence_history():
+        return intelligence_history_progress(_intelligence_path())
 
     @app.get("/api/network/settings")
     async def api_network_settings():
