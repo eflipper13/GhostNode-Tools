@@ -106,6 +106,11 @@ confidentiality. An explicitly selected `trusted_lan` mode permits
 unauthenticated read-only access to every client that can reach the configured
 private address. Keep LAN access on a
 trusted network or use HTTPS/SSH tunneling as appropriate.
+Every LAN request, including the dashboard page, must carry the bearer token in
+an `Authorization` header. The bundled browser UI does not prompt for or retain
+that token, so `token_required` needs a client or proxy that can add the header.
+For direct browser access, explicitly choose `trusted_lan` after reviewing its
+read-only data exposure; otherwise keep localhost mode and use an SSH tunnel.
 
 The dashboard groups diagnostics into Blockchain, Network, System, Service,
 Wallet, Staking Intelligence and Alerts. Wallet readiness is read-only and is

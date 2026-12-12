@@ -15,6 +15,11 @@ multicast, public, loopback-as-LAN, and IPv6 addresses. There is no default
 password. Plain HTTP on a LAN does not provide
 confidentiality; use an appropriately secured HTTPS layer or SSH tunnel when
 needed. This document is not a guarantee of security or legal compliance.
+The bundled browser dashboard does not prompt for or retain a bearer token;
+`token_required` therefore needs a client or proxy that can attach the
+`Authorization` header to page and API requests. For direct browser access,
+`trusted_lan` is an explicit opt-in that allows all reachable LAN clients to
+read dashboard data.
 
 The dashboard only displays network settings and accepts validated proposals;
 it cannot write systemd units or apply listener changes. Applying a change is

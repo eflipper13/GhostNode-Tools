@@ -111,6 +111,12 @@ is an explicit unauthenticated read-only mode for all reachable LAN clients;
 plain HTTP does not provide confidentiality. Never bind to `0.0.0.0`, a public
 address, or a virtual-overlay interface. For remote viewing, prefer a localhost
 dashboard and an SSH tunnel.
+In `token_required` mode, every LAN request, including the dashboard HTML and
+its API calls, must carry the bearer token in an `Authorization` header. The
+bundled browser UI does not prompt for or retain the token, so direct browser
+use requires a client or proxy that supplies the header. For direct browser
+access, explicitly select `trusted_lan` only after accepting that reachable LAN
+clients can read the dashboard's data.
 
 ## Optional systemd services
 
