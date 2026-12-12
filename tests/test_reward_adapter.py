@@ -197,6 +197,43 @@ def test_multi_input_combined_output_uses_exact_verified_principal_and_reward(in
     assert result.outputs[1].principal_value_atomic == principal_atomic
 
 
+def test_raw_wallet_reward_label_cannot_bypass_verified_combined_principal():
+    block, rpc, context, principal_atomic, reward_atomic = _combined_output_ghost_pos(
+        [60_000_000_001, 39_999_999_999]
+    )
+    transaction = block["tx"][0]
+    transaction["vout"][1]["output_class"] = "wallet_reward"
+
+    result = normalize_reward_transaction(block, rpc, context)
+
+    assert result.attribution.input_value_atomic == principal_atomic == 100_000_000_000
+    assert result.outputs[1].value_atomic == principal_atomic + reward_atomic == 100_123_456_789
+    assert result.outputs[1].output_class == "principal"
+    assert result.attribution.principal_return_atomic == principal_atomic
+    assert result.attribution.wallet_reward_atomic == reward_atomic == 123_456_789
+    assert result.attribution.completeness is DataCompleteness.COMPLETE
+
+
+def test_raw_wallet_reward_labels_on_extra_monetary_outputs_remain_partial():
+    block, rpc, context, principal_atomic, reward_atomic = _combined_output_ghost_pos(
+        [60_000_000_001, 39_999_999_999]
+    )
+    transaction = block["tx"][0]
+    transaction["vout"][1]["output_class"] = "wallet_reward"
+    transaction["vout"].append({
+        "n": 2, "value": "0.10000000", "valueSat": 10_000_000,
+        "output_class": "wallet_reward", "scriptPubKey": {"addresses": ["wallet-output"]},
+    })
+
+    result = normalize_reward_transaction(block, rpc, context)
+
+    assert result.attribution.input_value_atomic == principal_atomic == 100_000_000_000
+    assert result.outputs[1].value_atomic == principal_atomic + reward_atomic == 100_123_456_789
+    assert result.outputs[2].value_atomic == 10_000_000
+    assert result.attribution.wallet_reward_atomic is None
+    assert result.attribution.completeness is DataCompleteness.PARTIAL
+
+
 @pytest.mark.parametrize("failure", [
     "duplicate_prevout",
     "missing_prevout",
@@ -206,6 +243,7 @@ def test_multi_input_combined_output_uses_exact_verified_principal_and_reward(in
     "invalid_carry_forward_output",
     "inconsistent_value_sat",
     "unexpected_nonmonetary_output",
+    "labeled_non_ghost_data_output",
 ])
 def test_multi_input_attribution_remains_partial_for_incomplete_or_ambiguous_evidence(failure):
     block, rpc, context, principal_atomic, _ = _combined_output_ghost_pos(
@@ -247,6 +285,10 @@ def test_multi_input_attribution_remains_partial_for_incomplete_or_ambiguous_evi
     elif failure == "unexpected_nonmonetary_output":
         transaction["vout"].append({"n": 2, "type": "standard", "value": None,
                                     "valueSat": None,
+                                    "scriptPubKey": {"addresses": ["external"]}})
+    elif failure == "labeled_non_ghost_data_output":
+        transaction["vout"].append({"n": 2, "type": "standard", "value": None,
+                                    "valueSat": None, "output_class": "data",
                                     "scriptPubKey": {"addresses": ["external"]}})
 
     result = normalize_reward_transaction(block, rpc, context)
