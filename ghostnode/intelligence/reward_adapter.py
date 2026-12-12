@@ -118,6 +118,23 @@ def _ghost_pos_transaction(transaction: Any) -> bool:
                     and not isinstance(item.get("value"), bool) for item in outputs[1:]))
 
 
+def _ghost_pos_candidate(transaction: Any) -> bool:
+    """Detect PoS-shaped transactions whose raw output labels must not be trusted."""
+    if not isinstance(transaction, dict):
+        return False
+    if transaction.get("coinstakeinfo") is not None or transaction.get("is_coinstake") is True:
+        return True
+    inputs = transaction.get("vin")
+    outputs = transaction.get("vout")
+    if not isinstance(inputs, list) or not inputs or not isinstance(outputs, list) or not outputs:
+        return False
+    first = outputs[0]
+    return (isinstance(first, dict)
+            and (first.get("type") == "data"
+                 or "treasury_fund_cfwd" in first
+                 or "gvr_fund_cfwd" in first))
+
+
 def _is_ghost_data_output(item: dict[str, Any]) -> bool:
     """Recognize Ghost's non-monetary carry-forward output from block evidence."""
     return (item.get("type") == "data"
@@ -165,7 +182,8 @@ def _combined_ghost_pos_principal(block: dict[str, Any], transaction: dict[str, 
             or not isinstance(txid, str) or not _TXID.fullmatch(txid)
             or not isinstance(raw_inputs, list) or len(inputs) != len(raw_inputs)
             or not isinstance(raw_outputs, list) or len(outputs) != len(raw_outputs)
-            or not outputs or outputs[0].vout != 0 or outputs[0].output_class != "data"):
+            or not outputs or outputs[0].vout != 0 or outputs[0].output_class != "data"
+            or not _is_ghost_data_output(raw_outputs[0])):
         return None
     if not all(_output_value_consistent(item) for item in raw_outputs):
         return None
@@ -184,13 +202,22 @@ def _combined_ghost_pos_principal(block: dict[str, Any], transaction: dict[str, 
         input_refs.add(reference)
 
     output_refs: set[int] = set()
+    raw_outputs_by_vout = {
+        item.get("n"): item for item in raw_outputs
+        if isinstance(item, dict) and isinstance(item.get("n"), int)
+        and not isinstance(item.get("n"), bool)
+    }
+    if len(raw_outputs_by_vout) != len(raw_outputs):
+        return None
     for output in outputs:
         if (isinstance(output.vout, bool) or not isinstance(output.vout, int)
                 or output.vout < 0 or output.vout in output_refs):
             return None
         output_refs.add(output.vout)
+        raw_output = raw_outputs_by_vout.get(output.vout)
         if output.value_atomic is None:
-            if output.output_class != "data":
+            if (output.output_class != "data" or not isinstance(raw_output, dict)
+                    or not _is_ghost_data_output(raw_output)):
                 return None
         elif output.output_class not in {"unknown", "principal"}:
             return None
@@ -322,6 +349,7 @@ def normalize_reward_transaction(block: dict[str, Any], rpc: RPC,
         )
         normalized_inputs.append(NormalizedInput(item["txid"], item["vout"], value, script, owner, source, EvidenceStatus.VERIFIED if value is not None else EvidenceStatus.UNKNOWN))
 
+    ghost_pos_candidate = _ghost_pos_candidate(tx)
     normalized_outputs: list[NormalizedOutput] = []
     for item in tx.get("vout", []):
         if not isinstance(item, dict) or not isinstance(item.get("n"), int):
@@ -331,9 +359,12 @@ def normalize_reward_transaction(block: dict[str, Any], rpc: RPC,
         addresses = _addresses(script, "addresses")
         owner, source = ((OwnershipStatus.UNKNOWN, "getblock") if data_output
                          else _ownership(rpc, addresses, address_cache))
-        output_class = item.get("output_class") if isinstance(item.get("output_class"), str) else None
-        if output_class is None:
+        raw_output_class = item.get("output_class") if isinstance(item.get("output_class"), str) else None
+        if ghost_pos_candidate:
+            # RPC-supplied labels are not financial evidence for a coinstake.
             output_class = "data" if data_output else "unknown"
+        else:
+            output_class = raw_output_class or ("data" if data_output else "unknown")
         normalized_outputs.append(NormalizedOutput(
             item["n"], _output_value_atomic(item), output_class, script, addresses,
             _addresses(script, "stakeaddresses"), "OP_ISCOINSTAKE" in str(script.get("asm", "")) if script else False,
@@ -381,10 +412,13 @@ def normalize_reward_transaction(block: dict[str, Any], rpc: RPC,
                           for item in normalized_outputs)
     attribution = attribute_reward(v2_inputs, v2_outputs)
     malformed_ghost_pos_outputs = (
-        ghost_pos and (
-            not isinstance(tx.get("vout"), list)
+        ghost_pos_candidate and (
+            not ghost_pos
+            or not isinstance(tx.get("vout"), list)
             or len(normalized_outputs) != len(tx["vout"])
             or not all(_output_value_consistent(item) for item in tx["vout"])
+            or any(_atomic(item.get("value")) is None and not _is_ghost_data_output(item)
+                   for item in tx["vout"] if isinstance(item, dict))
             or any(output.value_atomic is None and output.output_class != "data"
                    for output in normalized_outputs)
             or len({output.vout for output in normalized_outputs}) != len(normalized_outputs)
