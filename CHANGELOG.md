@@ -15,6 +15,10 @@
   at the unprocessed candidate without replaying completed entries.
 - Kept verified block event time separate from first-ingestion time and used it
   for historical reward timelines and date filtering.
+- Attributed combined Ghost PoS outputs with multiple verified wallet inputs
+  using exact atomic-unit principal and reward evidence.
+- Ignored RPC-supplied PoS output labels and required explicit Ghost
+  carry-forward structure for every non-monetary output.
 
 ## 0.3.2
 
