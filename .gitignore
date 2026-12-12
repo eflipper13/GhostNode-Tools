@@ -1,6 +1,8 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+test-results/
+.playwright-browsers/
 .venv/
 data/
 *.sqlite

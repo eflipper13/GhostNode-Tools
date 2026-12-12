@@ -1,0 +1,2 @@
+# QA-only dependency; it is intentionally excluded from application runtime dependencies.
+playwright==1.66.0

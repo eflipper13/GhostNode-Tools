@@ -152,9 +152,10 @@ def test_dashboard_renders_each_intelligence_endpoint_independently():
         "collector": "/api/intelligence/collector",
         "history": "/api/intelligence/history",
     }
-    assert "Promise.allSettled(paths.map(path=>fetchJson(path)))" in script
+    assert "Promise.allSettled([statusRequest,...endpointRequests])" in script
     assert "function setEndpointResult(name,result)" in script
-    assert "names.forEach((name,index)=>setEndpointResult(name,results[index+1]))" in script
+    assert "const endpointRequests=Object.keys(endpointPaths).map(async name=>" in script
+    assert "setEndpointResult(name,{status:'fulfilled',value:await fetchJson(endpointPaths[name]())})" in script
     for name, path in endpoint_paths.items():
         assert f"{name}:" in script
         assert path in script
@@ -174,7 +175,8 @@ def test_each_intelligence_failure_keeps_its_last_successful_response(endpoint):
     assert "if (result.status==='fulfilled')" in script
     assert "endpointStates[name]=previous.data?{phase:'STALE',data:previous.data,successfulAt:previous.successfulAt" in script
     assert "Refresh failed. Showing the last successful response" in script
-    assert "names.forEach((name,index)=>setEndpointResult(name,results[index+1]))" in script
+    assert "const endpointRequests=Object.keys(endpointPaths).map(async name=>" in script
+    assert "renderIntelligence();\n    });\n    await Promise.allSettled([statusRequest,...endpointRequests])" in script
 
 
 def test_dashboard_states_are_explicit_and_stale_values_are_marked():
@@ -197,7 +199,7 @@ def test_dashboard_refresh_is_bounded_and_period_filter_refreshes_only_performan
     assert "new AbortController()" in script
     assert "controller.abort()" in script
     assert "if (refreshPromise) return refreshPromise" in script
-    assert "Promise.allSettled(paths.map(path=>fetchJson(path)))" in script
+    assert "Promise.allSettled([statusRequest,...endpointRequests])" in script
     assert "setInterval(refreshData,30000)" in script
     assert "refreshSelectedPerformance()" in script
     assert "button.addEventListener('click',()=>{selectedPeriod=period;buildTimeFilters();refreshSelectedPerformance();})" in script
@@ -206,7 +208,8 @@ def test_dashboard_refresh_is_bounded_and_period_filter_refreshes_only_performan
     assert "if (refreshPromise) { await refreshPromise; return refreshSelectedPerformance(); }" in script
     assert "tab.addEventListener('click', () => activateTab(tab))" in script
     assert "fetch(" not in script[script.index("function activateTab"):script.index("function renderGlobalAlerts")]
-    assert "const names=Object.keys(endpointPaths), paths=['/api/status',...names.map(name=>endpointPaths[name]())]" in script
+    assert "const statusRequest=(async()=>" in script
+    assert "const endpointRequests=Object.keys(endpointPaths).map(async name=>" in script
     endpoint_block = re.search(r"const endpointPaths = \{(.*?)\n  \};", script, re.S)
     assert endpoint_block is not None
     assert len(re.findall(r"^\s+[a-z]+: \(\) =>", endpoint_block.group(1), re.M)) == 6

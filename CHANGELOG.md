@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added isolated ARM64 Playwright Chromium dashboard tests for responsive
+  layout, accessible tabs, alerts, exact rewards, independent API failures,
+  stale-state recovery, and bounded refresh behavior.
+- Added a pinned QA-only Playwright dependency, CI browser installation and
+  regression probe, failure screenshots/traces, and browser QA documentation.
 - Replaced the long dashboard section navigation with accessible Overview,
   Staking, History and System tabs, viewport-aware desktop scrolling, and a
   responsive mobile layout.

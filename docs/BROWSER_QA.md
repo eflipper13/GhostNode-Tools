@@ -1,0 +1,65 @@
+# Dashboard Chromium browser QA
+
+Browser tests run against a synthetic local HTTP server bound only to
+`127.0.0.1`. The server renders the dashboard template and returns synthetic
+status and Intelligence JSON. Tests never contact the production dashboard,
+wallet RPC, Ghost Core, collector, or SQLite database.
+
+Playwright is pinned to `1.66.0` in `requirements-browser.txt`. That version
+pins the matching Playwright Chromium revision. Browser dependencies remain
+separate from `requirements.lock` and the application runtime dependencies.
+The supported browser environment is ARM64 Ubuntu 24.04 in GitHub Actions or a
+disposable Debian 13/Ubuntu 24.04 ARM64 development environment. Never install
+Chromium or its system libraries on a production node for this test suite.
+
+## Local ARM64 run
+
+Run these commands from a disposable ARM64 test checkout with Python 3.13:
+
+```bash
+python3.13 -m venv .venv-browser
+. .venv-browser/bin/activate
+python -m pip install -r requirements.lock
+python -m pip install -e . --no-deps
+python -m pip install -r requirements-browser.txt
+PLAYWRIGHT_BROWSERS_PATH="$PWD/.playwright-browsers" python -m playwright install --with-deps --only-shell chromium
+PLAYWRIGHT_BROWSERS_PATH="$PWD/.playwright-browsers" python -m pytest -q tests/browser/test_dashboard_playwright.py
+GNT_QA_SKIP_BROWSER=1 python -m pytest -q
+```
+
+The install command downloads only Chromium's headless shell. Browser system
+packages are installed only in the disposable test environment. Keep
+`.playwright-browsers` and `test-results` out of commits. If the Playwright
+Python package happens to be present but browser execution is intentionally
+unavailable, `GNT_QA_SKIP_BROWSER=1 python -m pytest -q` skips only the browser
+module; CI does not set this opt-out.
+
+## GitHub Actions
+
+`.github/workflows/ci.yml` runs on `ubuntu-24.04-arm`, installs the isolated
+Playwright dependency, installs the pinned Chromium headless shell and system
+packages in the ephemeral runner, runs the focused browser suite, performs a
+deliberate tablist-regression probe, and then runs the full application pytest
+suite with only the already completed browser module skipped. The browser suite
+runs in its own pytest process so Playwright's synchronous event loop cannot
+interfere with the existing AnyIO test runners. The job has a 20-minute limit
+and a 30-second browser download connection timeout. Failure screenshots and
+traces upload as a seven-day artifact named
+`playwright-browser-failure-artifacts`.
+
+## Coverage
+
+The suite covers desktop viewport-contained scrolling, mobile page scrolling,
+internally scrolling history tables, accessible tab and tabpanel semantics,
+arrow/Home/End keyboard interaction, visible focus, and alert visibility across
+tabs. Synthetic rewards exercise incomplete/unverified warnings and exact
+one-atomic-unit formatting. API cases cover each endpoint failing separately,
+slow responses, `LOADING`, `STALE`, `UNAVAILABLE`, `EMPTY`, `PARTIAL`, recovery,
+and request serialization. Manual refresh and range-filter request counts are
+asserted. JavaScript console/page errors fail the test and produce a screenshot
+and Playwright trace.
+
+To verify that the accessibility assertion catches an intentional regression,
+the CI job removes the tablist role from the test-served HTML and confirms that
+the tab-navigation test fails. This mutation exists only in the local test
+server and is never applied to the application template.
