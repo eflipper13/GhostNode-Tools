@@ -99,6 +99,26 @@ def test_atomic_money_formatter_preserves_exact_small_values():
     assert "fraction?','+fraction:''" in formatter
 
 
+def test_unused_dashboard_formatters_are_removed_and_live_pending_balance_remains():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    script = template.split("<script>", 1)[1]
+    for pattern in (
+        r"\bconst\s+label\s*=\s*value\s*=>",
+        r"\bfunction\s+display\s*\(",
+        r"\bconst\s+ghost\s*=",
+        r"(?<![\w$.])label\s*\(",
+        r"(?<![\w$.])display\s*\(",
+        r"(?<![\w$.])ghost\s*\(",
+    ):
+        assert re.search(pattern, script) is None
+
+    overview = script[script.index("function renderUserOverview("):script.index("function rows(")]
+    assert re.search(r"\b(?:const|let|var)\s+mine\b", overview) is None
+    render = script[script.index("function render(snapshot)"):script.index("function intelligenceSection(")]
+    assert "const mine=wallet.balances?.mine||{}" in render
+    assert "['Unconfirmed',text(mine.untrusted_pending)]" in render
+
+
 def test_dashboard_has_four_accessible_tabs_and_keyboard_navigation():
     template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
     markup, script = template.split("<script>", 1)
