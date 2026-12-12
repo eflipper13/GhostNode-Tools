@@ -19,6 +19,8 @@
   using exact atomic-unit principal and reward evidence.
 - Ignored RPC-supplied PoS output labels and required explicit Ghost
   carry-forward structure for every non-monetary output.
+- Removed the public donation address from the README while keeping support
+  voluntary and optional.
 
 ## 0.3.2
 
