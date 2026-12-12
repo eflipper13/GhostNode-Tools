@@ -219,14 +219,9 @@ stake-address and other block fields are intentionally not invented.
 
 ## Support the Project
 
-GhostNode Tools is free and open-source software.
-
-If you find it useful and would like to support its development, voluntary
-GHOST donations are welcome.
-
-GHOST donation address: GZKRMKqiHp6WsVy9DsNAD9arSSK66Pv5Hv
-
-Donations are entirely optional. All features remain free.
+GhostNode Tools is free and open-source software. Contributions to its
+continued development are welcome, but all features remain available without
+payment.
 
 ## Private local-only integrations
 
