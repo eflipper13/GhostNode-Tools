@@ -30,6 +30,17 @@ ambiguous output classes remain `UNKNOWN`/`PARTIAL`. They cannot produce a
 confirmed wallet income. Principal return and wallet reward remain separate;
 treasury and GVR values are not assigned to the wallet without evidence.
 
+Ghost PoS coinstakes can combine several wallet-owned inputs into one
+wallet-owned monetary output. The adapter classifies that combined output as
+principal only when the block has a valid Ghost PoS coinstake structure, every
+unique prevout has an exact value and confirmed wallet ownership, all
+non-monetary outputs are recognized carry-forward data, and the sole monetary
+output is wallet-owned and at least the sum of the inputs. The existing
+`attribute_reward()` calculation then uses integer atomic units to subtract
+that verified principal from the wallet output. Missing or duplicate prevouts,
+uncertain ownership, inconsistent atomic values, or any extra or unexpected
+output keep the evidence incomplete.
+
 ## Reorganizations and limits
 
 The history index is plan-scoped and is rebuilt after a chain-state change.
