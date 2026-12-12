@@ -1,0 +1,150 @@
+# Release policy and procedure
+
+## Version states
+
+- Stable releases use a `vMAJOR.MINOR.PATCH` Git tag. The package metadata and
+  `ghostnode.__version__` use the matching unprefixed version, and the changelog
+  has a matching stable section.
+- The development branch uses the next package version with `.dev0`, for
+  example `0.3.3.dev0`. This is not a public release and must not be described
+  or installed as the matching stable version.
+- A public release candidate such as `0.3.3rc1` is optional. It may be used
+  when a separate public candidate is useful; it is never a stable tag.
+- The README's latest stable version must match the newest stable changelog
+  section. The automated release check enforces these relationships and checks
+  that locked dependency versions satisfy package and build requirements.
+
+At this audit, `v0.3.2` is the latest published stable release. The main and
+production source baseline is `0.3.3.dev0`. Do not change that baseline to
+`0.3.3` as part of ordinary development or production synchronization. A
+separate release-preparation change must update both package version sources,
+the README stable-release reference, and the changelog after release approval.
+Only a separate, explicit publication approval authorizes the stable tag and
+GitHub Release.
+
+## Change set after v0.3.2
+
+The audit compared tag `v0.3.2` (peeled commit `e86d160`) with source baseline
+`173f8d056313d38b85cc47af467dadba1659bfb1`: 23 commits touching 46 files
+(`git diff --stat v0.3.2..173f8d0` reports 3,969 insertions and 619 deletions).
+The exact commit and file delta is available in the
+[GitHub comparison](https://github.com/eflipper13/GhostNode-Tools/compare/v0.3.2...173f8d056313d38b85cc47af467dadba1659bfb1).
+
+- **Platform and operations:** Native Raspberry Pi ARM64 / Debian 13 / Python
+  3.13 support, hash-locked installs, ARM64 CI, corrected systemd paths and
+  SQLite WAL permissions, plus pinned-source install and rollback guidance.
+- **Staking history:** Bounded, resumable wallet-history recovery using
+  paginated wallet transactions; separate progress checkpoint; verified
+  multi-input principal/reward attribution; explicit output ownership and
+  carry-forward validation; historical event timestamps; no chain-baseline
+  rewind.
+- **Dashboard:** Accessible Overview, Staking, History and System tabs,
+  responsive viewport layout, clear content hierarchy, independent API
+  loading/stale/empty/partial handling, and Playwright Chromium QA on ARM64.
+- **Financial and security behavior:** Exact atomic-unit formatting,
+  maturity/completeness gates for confirmed income, incomplete evidence stays
+  non-confirmed, read-only wallet operations, and removal of the public
+  donation address from the README.
+- **Verification and documentation:** Focused offline fixtures, expanded
+  application tests, browser tests with screenshots/traces, explicit setup,
+  recovery, coverage-limit, and deployment guidance.
+
+The release-preparation change adds version/dependency validation and the
+checksummed source-archive process; it does not change application behavior or
+reward accounting.
+
+## Distribution model
+
+The official distribution is a source archive generated from one exact reviewed
+commit, accompanied by a SHA-256 manifest. The project does not publish Python
+wheels or a PyPI package. GitHub's automatically generated source archives for
+tags remain available; the versioned `.tar.gz` plus `SHA256SUMS` attached to a
+GitHub Release are the verified distribution artifacts.
+
+The archive builder uses `git archive`, so it contains tracked source from the
+selected commit and excludes `.git`, untracked local files, virtual
+environments, browser downloads, runtime databases, and local configuration.
+It normalizes gzip timestamps. Rebuilds from the same commit produce the same
+archive bytes; the procedure still records and verifies the generated digest
+rather than assuming reproducibility.
+
+## Checks before a release candidate
+
+From a clean checkout of the exact reviewed SHA on Debian 13 ARM64 / Python
+3.13:
+
+```bash
+python3.13 -m venv .venv-release
+.venv-release/bin/python -m pip install --no-cache-dir \
+  --index-url https://pypi.org/simple --require-hashes -r requirements.lock
+.venv-release/bin/python -m pip install --no-build-isolation --no-deps -e .
+.venv-release/bin/python -m pip check
+.venv-release/bin/python scripts/release.py validate
+.venv-release/bin/python -m pytest -q
+.venv-release/bin/python -m compileall -q ghostnode scripts
+.venv-release/bin/python scripts/check_tracked_artifacts.py
+git diff --check
+```
+
+Run the separate Chromium browser suite as described in
+[`BROWSER_QA.md`](BROWSER_QA.md). Do not install browser dependencies on a
+production host.
+
+Build the source candidate outside the checkout, using the SHA checked out in
+the clean worktree:
+
+```bash
+GHOSTNODE_TOOLS_SHA="$(git rev-parse HEAD)"
+mkdir -m 700 -p /tmp/ghostnode-release-candidate
+.venv-release/bin/python scripts/release.py archive \
+  --commit "$GHOSTNODE_TOOLS_SHA" \
+  --output-dir /tmp/ghostnode-release-candidate
+cd /tmp/ghostnode-release-candidate
+sha256sum -c SHA256SUMS
+```
+
+Build twice into separate empty directories and compare the archive SHA-256
+values before claiming byte-for-byte reproducibility. Review the tar listing
+and confirm the archive contains only public tracked source and documentation.
+Keep the candidate archive and manifest local until the publication task is
+explicitly authorized.
+
+## Install rehearsal
+
+Extract the candidate in a disposable ARM64 directory, then follow the normal
+hash-locked installation steps:
+
+```bash
+tar -xzf ghostnode-tools-<version>-src-<sha12>.tar.gz
+cd ghostnode-tools-<version>-src-<sha>
+python3.13 -m venv .venv
+unset PIP_INDEX_URL PIP_EXTRA_INDEX_URL
+export PIP_CONFIG_FILE=/dev/null
+.venv/bin/python -m pip install --no-cache-dir \
+  --index-url https://pypi.org/simple --require-hashes -r requirements.lock
+.venv/bin/python -m pip install --no-build-isolation --no-deps -e .
+.venv/bin/python -m pip check
+.venv/bin/ghostnode --version
+```
+
+Run this rehearsal in an isolated checkout and virtual environment. Never point
+it at production configuration, wallet RPC, or SQLite. For upgrade/rollback
+rehearsal, install the previous reviewed stable SHA and candidate SHA into
+separate isolated checkouts, verify each CLI version, then restore the
+previous SHA and reinstall its lock. This validates the documented source
+switch and dependency recreation without replacing the active production
+installation or database.
+
+## Publication gate
+
+Before a future `v0.3.3` publication, require a reviewed release-preparation
+commit with stable package metadata and changelog, successful ARM64 CI, the
+separate Playwright run, clean source installation and rollback evidence, and
+matching candidate archive/checksum evidence. Verify the proposed tag points
+to the approved merge SHA. Only then, under separate publication authorization,
+create the immutable stable tag and GitHub Release, attach the verified source
+archive and `SHA256SUMS`, and verify their contents and checksums from a fresh
+download. Never delete or replace historical releases, tags, or assets.
+
+The current release-preparation work does not create a stable version bump,
+tag, or GitHub Release. It does not claim that `v0.3.3` has been published.

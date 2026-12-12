@@ -17,6 +17,14 @@ jobs:
           python-version: '3.13'
       - run: env -u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL PIP_CONFIG_FILE=/dev/null python -m pip install --no-cache-dir --index-url https://pypi.org/simple --require-hashes -r requirements.lock
       - run: env -u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL PIP_CONFIG_FILE=/dev/null python -m pip install --no-build-isolation --no-deps -e .
+      - name: Validate release metadata and locked dependencies
+        run: python scripts/release.py validate
+      - name: Build and verify the pinned source candidate
+        shell: bash
+        run: |
+          candidate_dir="$RUNNER_TEMP/release-candidate"
+          python scripts/release.py archive --commit "$(git rev-parse HEAD)" --output-dir "$candidate_dir"
+          (cd "$candidate_dir" && sha256sum -c SHA256SUMS)
       - name: Install isolated Playwright test dependency
         run: env -u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL PIP_CONFIG_FILE=/dev/null python -m pip install --no-cache-dir --index-url https://pypi.org/simple -r requirements-browser.txt
       - name: Install Playwright Linux runtime library

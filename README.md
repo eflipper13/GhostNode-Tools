@@ -10,6 +10,13 @@ tested on Raspberry Pi ARM64 (aarch64) running Debian Linux.
 It is not an official Ghost Core component. It never sends transactions,
 unlocks wallets, or changes node configuration.
 
+Latest published stable release: `v0.3.2`
+
+The package version on
+`main` is `0.3.3.dev0`, a development snapshot that has not been published as
+`v0.3.3`. See [the release process](docs/RELEASE_PROCESS.md) for version and
+artifact policy.
+
 ## Requirements
 
 - Raspberry Pi ARM64 (aarch64) running Debian 13;
@@ -68,6 +75,8 @@ review, troubleshooting and safe updates, see
 - [docs/staking-intelligence.md](docs/staking-intelligence.md) - current
   collector, storage, locking, and reward design.
 - [CHANGELOG.md](CHANGELOG.md) - public release history.
+- [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md) - version policy,
+  candidate archives, checksums, installation, and rollback.
 
 ## Tests
 
