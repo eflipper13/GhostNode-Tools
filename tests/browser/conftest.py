@@ -137,7 +137,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
         parsed = urlsplit(self.path)
         if parsed.path in ("/favicon-concept-1.svg", "/favicon-concept-2.svg", "/favicon-concept-3.svg"):
             concept = parsed.path.rsplit("-", 1)[1].removesuffix(".svg")
-            body = (ROOT / "ghostnode" / "static" / f"favicon-concept-{concept}.svg").read_bytes()
+            if concept == "3":
+                source = ROOT / "ghostnode" / "static" / "favicon-concept-3.svg"
+            else:
+                source = ROOT / "tests" / "browser" / "fixtures" / "favicon-concepts" / f"concept-{concept}.svg"
+            body = source.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "image/svg+xml")
             self.send_header("Cache-Control", "no-cache, must-revalidate")

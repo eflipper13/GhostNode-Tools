@@ -94,8 +94,10 @@ The visual-selection follow-up captures the exact v0.3.5 release baseline and
 the proposed purple/neon-green dashboard for Overview, Staking, History, and
 System at 1366x768 and 1920x1080. It also creates three local ghost favicon
 concepts with actual 16x16 and 32x32 raster previews against light and dark tab
-surfaces. Raster checks measure visible silhouette size, optical centering, and
-pixel-level distinction between concepts. Palette checks assert requested
+surfaces. The selected Signal SVG is the only concept served by the application;
+the other two designs remain test-only fixtures for visual comparison. Raster
+checks measure visible silhouette size, optical centering, and pixel-level
+distinction between concepts. Palette checks assert requested
 purple and neon-green tokens, minimum 1.35:1 panel-to-page and 1.3:1 card-to-
 panel fill separation, and rendered text, status, active-tab, and border
 contrast. The selected Signal favicon is checked as the document icon and

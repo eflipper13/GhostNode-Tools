@@ -150,12 +150,10 @@ def create_app(config: Config | None = None, clock: Callable[[], datetime] | Non
             headers={"Cache-Control": "public, max-age=31536000, immutable"},
         )
 
-    @app.get("/favicon-concept-{concept}.svg", include_in_schema=False)
-    async def favicon_concept(concept: str):
-        if concept not in {"1", "2", "3"}:
-            return Response(status_code=404)
+    @app.get("/favicon-concept-3.svg", include_in_schema=False)
+    async def favicon_concept_signal():
         return FileResponse(
-            BASE_DIR / "static" / f"favicon-concept-{concept}.svg",
+            BASE_DIR / "static" / "favicon-concept-3.svg",
             media_type="image/svg+xml",
             headers={"Cache-Control": "no-cache, must-revalidate"},
         )

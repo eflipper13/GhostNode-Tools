@@ -8,6 +8,7 @@
   release until operator visual acceptance.
 - Strengthen purple and neon-green surface separation in the visual proposal,
   select the Signal ghost favicon, and refresh before/after desktop captures.
+  Keep the two unselected icon concepts as browser-test fixtures only.
   Publication and production deployment remain blocked on final visual acceptance.
 
 ## 0.3.5
