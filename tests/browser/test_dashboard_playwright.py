@@ -236,11 +236,11 @@ def test_favicon_before_after_previews_rasterize_at_16_and_32_on_light_and_dark_
     </style>
     <section class="surface light"><div class="row">
       <div class="card"><p class="caption">Before · v0.3.5 favicon</p><div class="tab"><img id="before-light-tab" width="16" height="16" src="{before_url}"><span>GhostNode Tools</span></div><div class="sizes"><img id="before-light-16" width="16" height="16" src="{before_url}"><img id="before-light-32" width="32" height="32" src="{before_url}"></div></div>
-      <div class="card"><p class="caption">Proposed · v4</p><div class="tab"><img id="after-light-tab" width="16" height="16" src="{after_url}"><span>GhostNode Tools</span></div><div class="sizes"><img id="after-light-16" width="16" height="16" src="{after_url}"><img id="after-light-32" width="32" height="32" src="{after_url}"></div></div>
+      <div class="card"><p class="caption">Proposed · Concept 1</p><div class="tab"><img id="after-light-tab" width="16" height="16" src="{after_url}"><span>GhostNode Tools</span></div><div class="sizes"><img id="after-light-16" width="16" height="16" src="{after_url}"><img id="after-light-32" width="32" height="32" src="{after_url}"></div></div>
     </div></section>
     <section class="surface dark"><div class="row">
       <div class="card"><p class="caption">Before · v0.3.5 favicon</p><div class="tab"><img id="before-dark-tab" width="16" height="16" src="{before_url}"><span>GhostNode Tools</span></div><div class="sizes"><img id="before-dark-16" width="16" height="16" src="{before_url}"><img id="before-dark-32" width="32" height="32" src="{before_url}"></div></div>
-      <div class="card"><p class="caption">Proposed · v4</p><div class="tab"><img id="after-dark-tab" width="16" height="16" src="{after_url}"><span>GhostNode Tools</span></div><div class="sizes"><img id="after-dark-16" width="16" height="16" src="{after_url}"><img id="after-dark-32" width="32" height="32" src="{after_url}"></div></div>
+      <div class="card"><p class="caption">Proposed · Concept 1</p><div class="tab"><img id="after-dark-tab" width="16" height="16" src="{after_url}"><span>GhostNode Tools</span></div><div class="sizes"><img id="after-dark-16" width="16" height="16" src="{after_url}"><img id="after-dark-32" width="32" height="32" src="{after_url}"></div></div>
     </div></section>""")
     page.locator("img").first.evaluate("image => image.decode()")
     raster = page.evaluate("""async () => {
@@ -261,7 +261,7 @@ def test_favicon_before_after_previews_rasterize_at_16_and_32_on_light_and_dark_
     assert [item["size"] for item in raster["after"]] == [16, 32]
     assert all(item["visible"] > item["size"] * 2 for item in raster["after"])
     assert all(item["width"] >= item["size"] * 0.7 and item["height"] >= item["size"] * 0.7 for item in raster["after"])
-    assert all(abs(item["centerY"] - (item["size"] - 1) / 2) <= 1 for item in raster["after"])
+    assert all(abs(item["centerY"] - (item["size"] - 1) / 2) <= 1 for item in raster["after"]), raster["after"]
     assert all(before["signature"] != after["signature"] for before, after in zip(raster["before"], raster["after"]))
     VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
     for theme in ("light", "dark"):
@@ -339,7 +339,7 @@ def test_three_ghost_favicon_concepts_are_distinct_centered_and_readable(page, d
         assert all(item["visible"] > size * size * 0.25 for item in samples)
         assert all(item["width"] >= size * 0.7 and item["height"] >= size * 0.7 for item in samples)
         assert all(abs(item["centerX"] - (size - 1) / 2) <= 1 for item in samples)
-        assert all(abs(item["centerY"] - (size - 1) / 2) <= 1 for item in samples)
+        assert all(abs(item["centerY"] - (size - 1) / 2) <= 1 for item in samples), samples
         assert len({item["signature"] for item in samples}) == 3
     assert all(url.startswith(base_url) for url in page.browser_urls)
     for concept in (1, 2, 3):
@@ -475,7 +475,7 @@ def test_theme_contrast_meets_wcag_aa_for_actual_text_status_and_boundaries(page
             panelBorderAgainstPage:ratio(borderColor,body.backgroundColor),
             panelAgainstPage:ratio(card.backgroundColor,body.backgroundColor),
             raisedAgainstPanel:ratio(metricStyle.backgroundColor,card.backgroundColor),
-            focusAgainstActive:ratio(root.getPropertyValue('--purple').trim(),active.backgroundColor)
+            focusAgainstActive:ratio(root.getPropertyValue('--purple').trim()||root.getPropertyValue('--mint').trim(),active.backgroundColor)
           };
         }""")
     before=measurements["before"]
