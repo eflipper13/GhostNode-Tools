@@ -133,9 +133,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         state: BrowserState = self.server.browser_state
         parsed = urlsplit(self.path)
-        if parsed.path == "/favicon.svg":
-            svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="#8bd5a2" stroke="#d5f3dc" stroke-width=".8" stroke-linejoin="round" d="M16 3.5a9.5 9.5 0 0 0-9.5 9.5v9.2c0 .8.9 1.2 1.5.6l3.2-3.1 3.2 3.1c.4.4 1 .4 1.4 0l3.2-3.1 3.2 3.1c.6.6 1.5.2 1.5-.6V13A9.5 9.5 0 0 0 16 3.5Z"/><circle cx="12.5" cy="13.4" r="1.35" fill="#090e0b"/><circle cx="19.5" cy="13.4" r="1.35" fill="#090e0b"/><path d="M14 17.5h4" stroke="#090e0b" stroke-width="1.15" stroke-linecap="round"/></svg>'
-            return self.send_body(200, "image/svg+xml", svg)
+        if parsed.path in ("/favicon-v2.svg", "/favicon.svg"):
+            svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M16 3.5c-5.8 0-10 4.3-10 10v12l4-3.2 3 3.2 3-3.2 3 3.2 3-3.2 4 3.2v-12c0-5.7-4.2-10-10-10Z" fill="#8bd5a2" stroke="#102319" stroke-width="1.6" stroke-linejoin="round"/><path d="M11.5 13.5h1.2m6.6 0h1.2" stroke="#102319" stroke-width="2.3" stroke-linecap="square"/><path d="M14.5 18h3" stroke="#102319" stroke-width="1.5" stroke-linecap="square"/></svg>'
+            self.send_response(200)
+            self.send_header("Content-Type", "image/svg+xml")
+            self.send_header("Cache-Control", "public, max-age=31536000, immutable" if parsed.path == "/favicon-v2.svg" else "no-cache, must-revalidate")
+            self.send_header("Content-Length", str(len(svg)))
+            self.end_headers()
+            self.wfile.write(svg)
+            return
         if parsed.path == "/":
             template = TEMPLATE.read_text()
             html = template.replace("{{ snapshot | tojson }}", json.dumps(state.snapshot))

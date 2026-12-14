@@ -69,6 +69,15 @@ for seven days. The screenshot tests assert that all priority Overview metrics
 fit inside the desktop viewport, the body does not scroll, mobile has no
 horizontal overflow, and primary text remains at least 16 CSS pixels.
 
+Visual regression coverage also checks Reward Summary label/value alignment,
+normal-text contrast, wide System activity and collector details, truthful
+partial states for missing measurements, and the local versioned SVG favicon.
+The favicon test rasterizes the icon at 16x16 and 32x32 pixels and captures a
+light/dark tab-scale preview. It checks immutable caching on the versioned URL
+and revalidation on the legacy `/favicon.svg` URL. Headless screenshots omit
+native browser chrome, so this preview and the browser's decoded favicon image
+are used to review the small-size artwork.
+
 To verify that the accessibility assertion catches an intentional regression,
 the CI job removes the tablist role from the test-served HTML and confirms that
 the tab-navigation test fails. This mutation exists only in the local test

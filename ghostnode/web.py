@@ -117,15 +117,22 @@ def create_app(config: Config | None = None, clock: Callable[[], datetime] | Non
     templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
     app = FastAPI(title="GhostNode Tools", docs_url=None, redoc_url=None)
 
+    favicon_svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+                   '<path d="M16 3.5c-5.8 0-10 4.3-10 10v12l4-3.2 3 3.2 3-3.2 3 3.2 3-3.2 4 3.2v-12c0-5.7-4.2-10-10-10Z" '
+                   'fill="#8bd5a2" stroke="#102319" stroke-width="1.6" stroke-linejoin="round"/>'
+                   '<path d="M11.5 13.5h1.2m6.6 0h1.2" stroke="#102319" stroke-width="2.3" stroke-linecap="square"/>'
+                   '<path d="M14.5 18h3" stroke="#102319" stroke-width="1.5" stroke-linecap="square"/></svg>')
+
+    def favicon_response(cache_control: str) -> Response:
+        return Response(favicon_svg, media_type="image/svg+xml", headers={"Cache-Control": cache_control})
+
+    @app.get("/favicon-v2.svg", include_in_schema=False)
+    async def favicon_v2():
+        return favicon_response("public, max-age=31536000, immutable")
+
     @app.get("/favicon.svg", include_in_schema=False)
-    async def favicon():
-        svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
-               '<path fill="#8bd5a2" stroke="#d5f3dc" stroke-width=".8" stroke-linejoin="round" '
-               'd="M16 3.5a9.5 9.5 0 0 0-9.5 9.5v9.2c0 .8.9 1.2 1.5.6l3.2-3.1 3.2 3.1c.4.4 1 .4 1.4 0l3.2-3.1 3.2 3.1c.6.6 1.5.2 1.5-.6V13A9.5 9.5 0 0 0 16 3.5Z"/>'
-               '<circle cx="12.5" cy="13.4" r="1.35" fill="#090e0b"/>'
-               '<circle cx="19.5" cy="13.4" r="1.35" fill="#090e0b"/>'
-               '<path d="M14 17.5h4" stroke="#090e0b" stroke-width="1.15" stroke-linecap="round"/></svg>')
-        return Response(svg, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+    async def favicon_legacy():
+        return favicon_response("no-cache, must-revalidate")
 
     def listener_host(request: Request) -> str:
         server = request.scope.get("server")
