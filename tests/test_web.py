@@ -45,7 +45,7 @@ async def test_api_and_html_rendering(monkeypatch):
     assert "Alerts" in page.text
     assert "Dashboard" in page.text
     assert "Setup and readiness" in page.text
-    assert f'<link rel="icon" type="image/svg+xml" href="/favicon-v4.svg">' in page.text
+    assert f'<link rel="icon" type="image/svg+xml" href="/favicon-concept-3.svg">' in page.text
     assert f'aria-label="Application version">v{__version__}</span>' in page.text
 
 
@@ -71,6 +71,22 @@ async def test_versioned_favicon_is_cacheable_and_legacy_path_revalidates():
     assert 'viewBox="0 0 32 32"' in response.text
     assert legacy.text == response.text
     assert len(response.content) < 600
+
+
+@pytest.mark.anyio
+async def test_only_selected_signal_favicon_is_served_by_the_application():
+    transport = httpx.ASGITransport(app=web.create_app())
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        silhouette = await client.get("/favicon-concept-1.svg")
+        pixel = await client.get("/favicon-concept-2.svg")
+        signal = await client.get("/favicon-concept-3.svg")
+    assert silhouette.status_code == pixel.status_code == 404
+    assert signal.status_code == 200
+    assert signal.headers["content-type"].startswith("image/svg+xml")
+    assert signal.headers["cache-control"] == "no-cache, must-revalidate"
+    assert signal.content == (web.BASE_DIR / "static" / "favicon-concept-3.svg").read_bytes()
+    assert 'stroke="#B59AFF"' in signal.text
+    assert 'fill="#B6FF00"' in signal.text
 
 
 @pytest.mark.anyio
