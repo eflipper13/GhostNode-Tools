@@ -279,9 +279,10 @@ def test_counters_can_be_rebuilt_from_source_tables(tmp_path):
     assert counters["pos_blocks"] == 1
 
 
-def _hold_lock(path):
+def _hold_lock(path, acquired_event):
     from ghostnode.intelligence.lock import CollectorLock
     with CollectorLock(path):
+        acquired_event.set()
         time.sleep(0.5)
 
 
@@ -297,10 +298,11 @@ def _kill_after_commit(db_path, lock_path):
 
 def test_true_parallel_process_lock(tmp_path):
     path = str(tmp_path / "parallel.lock")
-    process = multiprocessing.Process(target=_hold_lock, args=(path,))
+    acquired_event = multiprocessing.Event()
+    process = multiprocessing.Process(target=_hold_lock, args=(path, acquired_event))
     process.start()
-    time.sleep(0.1)
     try:
+        assert acquired_event.wait(timeout=5), "child process did not acquire the lock"
         with __import__("pytest").raises(RuntimeError):
             with CollectorLock(path):
                 pass
