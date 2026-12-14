@@ -188,8 +188,11 @@ def test_favicon_status_badge_association_and_desktop_tab_screenshots(page):
         assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
         if tab == "System":
             panels = page.locator("#system-content > section")
-            system_width = panels.filter(has=page.get_by_role("heading", name="System", exact=True)).evaluate("node => node.getBoundingClientRect().width")
-            service_width = panels.filter(has=page.get_by_role("heading", name="Service diagnostics", exact=True)).evaluate("node => node.getBoundingClientRect().width")
+            expect(panels).to_have_count(5)
+            expect(panels.nth(2).get_by_role("heading")).to_have_text("System OK")
+            expect(panels.nth(3).get_by_role("heading")).to_have_text("Service diagnostics OK")
+            system_width = panels.nth(2).evaluate("node => node.getBoundingClientRect().width")
+            service_width = panels.nth(3).evaluate("node => node.getBoundingClientRect().width")
             assert service_width >= system_width * 0.95
         if tab == "History":
             badge = page.locator("#history-indexing > h2 .badge")
