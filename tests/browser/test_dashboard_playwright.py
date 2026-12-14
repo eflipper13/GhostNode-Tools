@@ -264,9 +264,16 @@ def test_reward_summary_label_values_align_without_overlap_on_desktop_and_mobile
     assert all(row["label"]["right"] <= row["value"]["left"] + 1 for row in layout["rows"])
     assert all(row["align"] == "right" for row in layout["rows"][:-1])
     assert all(a["label"]["top"] >= b["label"]["bottom"] - 1 for a,b in zip(layout["rows"][1:],layout["rows"]))
+    values.scroll_into_view_if_needed()
+    VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    page.screenshot(path=str(VISUAL_ARTIFACTS / "staking-reward-summary-desktop-1366x768.png"), full_page=True)
     page.set_viewport_size({"width": 390, "height": 844})
-    mobile = values.evaluate("dl => ({width:dl.getBoundingClientRect().width, parent:dl.parentElement.getBoundingClientRect().width, overflow:document.documentElement.scrollWidth>innerWidth})")
-    assert mobile["width"] >= mobile["parent"] * 0.95
+    mobile = values.evaluate("""dl => {
+      const parent=dl.parentElement, style=getComputedStyle(parent);
+      const available=parent.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+      return {width:dl.getBoundingClientRect().width,available,overflow:document.documentElement.scrollWidth>innerWidth};
+    }""")
+    assert mobile["width"] >= mobile["available"] * 0.99
     assert mobile["overflow"] is False
     page.screenshot(path=str(VISUAL_ARTIFACTS / "staking-reward-summary-mobile-390x844.png"), full_page=True)
 
@@ -313,6 +320,8 @@ def test_system_panels_are_balanced_and_activity_labels_stay_wide_on_desktop(pag
     assert details.evaluate("node => node.getBoundingClientRect().width") >= collector.evaluate("node => node.getBoundingClientRect().width") * 0.95
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.screenshot(path=str(VISUAL_ARTIFACTS / "system-layout-1366x768.png"), full_page=True)
+    page.locator("#overview-intelligence-content").scroll_into_view_if_needed()
+    page.screenshot(path=str(VISUAL_ARTIFACTS / "system-advanced-panels-1366x768.png"), full_page=True)
 
 
 def test_unavailable_chain_activity_metrics_are_not_presented_as_ok(page, dashboard_server):
