@@ -165,6 +165,29 @@ def test_terminal_overview_remains_readable_and_mobile_history_scrolls_naturally
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
+def test_favicon_status_badge_association_and_desktop_tab_screenshots(page):
+    wait_for_dashboard(page)
+    page.set_viewport_size({"width": 1366, "height": 768})
+    response = page.request.get(page.url.rstrip("/") + "/favicon.svg")
+    assert response.status == 200
+    assert response.headers.get("content-type", "").startswith("image/svg+xml")
+    assert "<svg" in response.text()
+    expect(page.locator('link[rel="icon"]')).to_have_attribute("href", "/favicon.svg")
+    assert page.evaluate("parseFloat(getComputedStyle(document.body).fontSize)") >= 16
+    VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    for tab in ("Overview", "Staking", "History", "System"):
+        page.get_by_role("tab", name=tab).click()
+        expect(page.get_by_role("tabpanel", name=tab)).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
+        if tab == "History":
+            badge = page.locator("#history-indexing > h2 .badge")
+            expect(badge).to_have_text("COMPLETE")
+            bounds = badge.evaluate("e => { const r=e.getBoundingClientRect(); return {left:r.left, top:r.top}; }")
+            heading = page.locator("#history-indexing > h2").bounding_box()
+            assert heading is not None and bounds["left"] < heading["x"] + heading["width"] / 2
+        page.screenshot(path=str(VISUAL_ARTIFACTS / f"tab-{tab.lower()}-1366x768.png"), full_page=True)
+
+
 def test_tabs_and_keyboard_navigation(page):
     wait_for_dashboard(page)
     tablist = page.get_by_role("tablist", name="Dashboard views")

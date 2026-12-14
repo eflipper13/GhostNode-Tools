@@ -102,7 +102,7 @@ def create_app(config: Config | None = None, clock: Callable[[], datetime] | Non
                network_settings: NetworkSettings | None = None,
                dashboard_token: str | None = None):
     from fastapi import FastAPI, Request
-    from fastapi.responses import HTMLResponse, JSONResponse
+    from fastapi.responses import HTMLResponse, JSONResponse, Response
     from fastapi.templating import Jinja2Templates
 
     active_config = config or Config()
@@ -116,6 +116,14 @@ def create_app(config: Config | None = None, clock: Callable[[], datetime] | Non
         raise ValueError("LAN dashboard mode requires GHOSTNODE_DASHBOARD_TOKEN_FILE or GHOSTNODE_DASHBOARD_TOKEN")
     templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
     app = FastAPI(title="GhostNode Tools", docs_url=None, redoc_url=None)
+
+    @app.get("/favicon.svg", include_in_schema=False)
+    async def favicon():
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+               '<path fill="#8bd5a2" d="M8 9a8 8 0 0 1 16 0v12a3 3 0 0 1-3 3h-1.5a3.5 3.5 0 0 1-7 0H11a3 3 0 0 1-3-3z"/>'
+               '<circle cx="13" cy="13" r="1.3" fill="#090e0b"/><circle cx="19" cy="13" r="1.3" fill="#090e0b"/>'
+               '<path d="M13 18q3 2 6 0" fill="none" stroke="#090e0b" stroke-linecap="round" stroke-width="1.4"/></svg>')
+        return Response(svg, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
 
     def listener_host(request: Request) -> str:
         server = request.scope.get("server")

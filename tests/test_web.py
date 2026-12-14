@@ -45,6 +45,18 @@ async def test_api_and_html_rendering(monkeypatch):
     assert "Alerts" in page.text
     assert "Dashboard" in page.text
     assert "Setup and readiness" in page.text
+    assert '<link rel="icon" type="image/svg+xml" href="/favicon.svg">' in page.text
+
+
+@pytest.mark.anyio
+async def test_local_ghost_favicon_response_is_cacheable_svg():
+    transport = httpx.ASGITransport(app=web.create_app())
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        response = await client.get("/favicon.svg")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("image/svg+xml")
+    assert response.headers["cache-control"] == "public, max-age=86400"
+    assert "<svg" in response.text and "#8bd5a2" in response.text
 
 
 @pytest.mark.anyio
