@@ -2,8 +2,17 @@
 
 ## Unreleased
 
-- Repair dashboard Reward Summary and System layouts, strengthen terminal-theme
-  contrast, and replace the ghost favicon with a versioned cache-safe SVG.
+## 0.3.4
+
+- Repair Reward Summary alignment and make wallet reward values readable on
+  desktop and mobile without changing atomic-unit financial calculations.
+- Improve terminal-theme text contrast and panel separation; organize chain
+  baseline, observed activity and collector diagnostics for readable layouts.
+- Replace the dashboard ghost favicon with a purpose-designed versioned SVG,
+  verified at 16x16 and 32x32 pixels with cache-safe delivery.
+- Preserve read-only wallet APIs, historical reward evidence, forward-only
+  chain monitoring and the existing SQLite schema.
+- Publish verified ARM64 source archives and SHA-256 checksums for stable v0.3.4.
 
 ## 0.3.3
 

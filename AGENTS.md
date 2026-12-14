@@ -69,9 +69,9 @@ knowledge instead of duplicating it in agent instructions. Preserve historical
 documents and distinguish implementation from roadmap or proposal content.
 
 The published `v0.3.2` tag retains its historical Python package/CLI version
-`0.3.1`; unreleased source metadata is `0.3.3.dev0`. Keep `pyproject.toml` and
-`ghostnode.__version__` aligned, document intentional changes, and never
-silently change version numbers.
+`0.3.1`. Keep `pyproject.toml` and `ghostnode.__version__` aligned with the
+latest stable changelog entry, document intentional changes, and never silently
+change version numbers.
 
 ## Development workflow
 

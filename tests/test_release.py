@@ -21,18 +21,18 @@ from scripts.release import (
 def test_current_package_version_and_dependency_lock_are_consistent():
     metadata = validate_metadata(ROOT)
 
-    assert metadata.package_version == "0.3.3"
-    assert metadata.stable_version == "0.3.3"
+    assert metadata.package_version == "0.3.4"
+    assert metadata.stable_version == "0.3.4"
     assert metadata.locked_packages > 0
 
 
 def test_version_policy_rejects_mismatched_metadata_or_published_release_claims():
     with pytest.raises(ValueError, match="do not match"):
-        validate_version_policy("0.3.3.dev0", "0.3.3", "0.3.2", "0.3.2")
+        validate_version_policy("0.3.4.dev0", "0.3.3", "0.3.3", "0.3.3")
     with pytest.raises(ValueError, match="README stable release reference"):
-        validate_version_policy("0.3.3.dev0", "0.3.3.dev0", "0.3.2", "0.3.3")
+        validate_version_policy("0.3.4.dev0", "0.3.4.dev0", "0.3.3", "0.3.4")
     with pytest.raises(ValueError, match="newer than the latest stable"):
-        validate_version_policy("0.3.2.dev0", "0.3.2.dev0", "0.3.2", "0.3.2")
+        validate_version_policy("0.3.3.dev0", "0.3.3.dev0", "0.3.3", "0.3.3")
 
 
 def test_dependency_lock_rejects_unpinned_or_unhashed_entries():
@@ -50,7 +50,7 @@ def test_source_archive_is_deterministic_and_matches_the_selected_git_tree():
     assert first == second
     assert hashlib.sha256(first).digest() == hashlib.sha256(second).digest()
     assert archive_root == second_root
-    assert archive_root.startswith("ghostnode-tools-0.3.3-src-")
+    assert archive_root.startswith("ghostnode-tools-0.3.4-src-")
     assert validate_archive_bytes(gzip.decompress(first), archive_root) > 0
 
     with tarfile.open(fileobj=io.BytesIO(gzip.decompress(first)), mode="r:") as archive:

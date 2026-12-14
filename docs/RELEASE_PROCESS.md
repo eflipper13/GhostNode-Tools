@@ -6,21 +6,21 @@
   `ghostnode.__version__` use the matching unprefixed version, and the changelog
   has a matching stable section.
 - The development branch uses the next package version with `.dev0`, for
-  example `0.3.3.dev0`. This is not a public release and must not be described
-  or installed as the matching stable version.
-- A public release candidate such as `0.3.3rc1` is optional. It may be used
+  example `0.3.5.dev0` after a `0.3.4` release. This is not a public release
+  and must not be described or installed as the matching stable version.
+- A public release candidate such as `0.3.5rc1` is optional. It may be used
   when a separate public candidate is useful; it is never a stable tag.
 - The README's latest stable version must match the newest stable changelog
   section. The automated release check enforces these relationships and checks
   that locked dependency versions satisfy package and build requirements.
 
-At this audit, `v0.3.2` is the latest published stable release. The main and
-production source baseline is `0.3.3.dev0`. Do not change that baseline to
-`0.3.3` as part of ordinary development or production synchronization. A
-separate release-preparation change must update both package version sources,
-the README stable-release reference, and the changelog after release approval.
-Only a separate, explicit publication approval authorizes the stable tag and
-GitHub Release.
+The audit baseline described below predates the `v0.3.3` publication. At the
+start of GNT-UX-04, `v0.3.3` was the latest stable release and the reviewed main
+and production source baseline was `13c5a63e18d48132db3beb0d6af9c9bcd00a6369`
+with package version `0.3.3`. This release-preparation change advances stable
+metadata to `0.3.4`; it does not rewrite `v0.3.3`. The approved `v0.3.4` tag
+must point to the exact reviewed release merge, and production must be deployed
+to that same commit after the release artifacts are independently verified.
 
 ## Historical release metadata finding
 
@@ -31,8 +31,9 @@ project artifacts; the two visible source downloads are GitHub-generated
 archives. Do not move or rewrite the published tag or release. A rollback to
 that release must be pinned to its reviewed commit and the installed CLI will
 report `0.3.1`; operators must verify both the tag SHA and actual package
-version. The next stable tag must point to a commit whose package metadata and
-changelog agree with `0.3.3`.
+version. The immutable `v0.3.3` release is preserved; the `v0.3.4`
+release-preparation PR follows the UX-04 merge and must align its tag, package
+metadata and changelog.
 
 ## Change set after v0.3.2
 
@@ -149,14 +150,15 @@ installation or database.
 
 ## Publication gate
 
-Before a future `v0.3.3` publication, require a reviewed release-preparation
-commit with stable package metadata and changelog, successful ARM64 CI, the
-separate Playwright run, clean source installation and rollback evidence, and
-matching candidate archive/checksum evidence. Verify the proposed tag points
-to the approved merge SHA. Only then, under separate publication authorization,
-create the immutable stable tag and GitHub Release, attach the verified source
-archive and `SHA256SUMS`, and verify their contents and checksums from a fresh
-download. Never delete or replace historical releases, tags, or assets.
+Before publishing a stable release, require a reviewed release-preparation
+commit with matching package metadata, CLI version, README and changelog,
+successful ARM64 application and Playwright QA, isolated installation,
+upgrade/rollback rehearsal, and matching reproducible archive/checksum evidence.
+Verify the proposed annotated tag points to the exact approved merge SHA. Only
+after all mandatory checks pass and publication is authorized, create the
+immutable stable tag and GitHub Release, attach the verified source archive and
+`SHA256SUMS`, then download and verify both assets independently. Never delete,
+move or replace historical releases, tags, or assets.
 
-The current release-preparation work does not create a stable version bump,
-tag, or GitHub Release. It does not claim that `v0.3.3` has been published.
+GNT-UX-04 prepares and publishes `v0.3.4`; the prior `v0.3.3` tag and release
+remain unchanged.
