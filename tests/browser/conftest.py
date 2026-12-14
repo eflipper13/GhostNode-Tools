@@ -14,6 +14,7 @@ from threading import Thread
 from urllib.parse import urlsplit
 
 import pytest
+from ghostnode import __version__
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -133,11 +134,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         state: BrowserState = self.server.browser_state
         parsed = urlsplit(self.path)
-        if parsed.path in ("/favicon-v2.svg", "/favicon.svg"):
-            svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M16 3.5c-5.8 0-10 4.3-10 10v12l4-3.2 3 3.2 3-3.2 3 3.2 3-3.2 4 3.2v-12c0-5.7-4.2-10-10-10Z" fill="#8bd5a2" stroke="#102319" stroke-width="1.6" stroke-linejoin="round"/><path d="M11.5 13.5h1.2m6.6 0h1.2" stroke="#102319" stroke-width="2.3" stroke-linecap="square"/><path d="M14.5 18h3" stroke="#102319" stroke-width="1.5" stroke-linecap="square"/></svg>'
+        if parsed.path in ("/favicon-v2.svg", "/favicon-v3.svg", "/favicon.svg"):
+            old_svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M16 3.5c-5.8 0-10 4.3-10 10v12l4-3.2 3 3.2 3-3.2 3 3.2 3-3.2 4 3.2v-12c0-5.7-4.2-10-10-10Z" fill="#8bd5a2" stroke="#102319" stroke-width="1.6" stroke-linejoin="round"/><path d="M11.5 13.5h1.2m6.6 0h1.2" stroke="#102319" stroke-width="2.3" stroke-linecap="square"/><path d="M14.5 18h3" stroke="#102319" stroke-width="1.5" stroke-linecap="square"/></svg>'
+            svg = old_svg if parsed.path == "/favicon-v2.svg" else old_svg.replace('<path d="M16', '<g transform="translate(0 1.25)"><path d="M16').replace('</svg>', '</g></svg>')
             self.send_response(200)
             self.send_header("Content-Type", "image/svg+xml")
-            self.send_header("Cache-Control", "public, max-age=31536000, immutable" if parsed.path == "/favicon-v2.svg" else "no-cache, must-revalidate")
+            cache_control = "no-cache, must-revalidate" if parsed.path == "/favicon.svg" else "public, max-age=31536000, immutable"
+            self.send_header("Cache-Control", cache_control)
             self.send_header("Content-Length", str(len(svg)))
             self.end_headers()
             self.wfile.write(svg)
@@ -146,6 +149,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             template = TEMPLATE.read_text()
             html = template.replace("{{ snapshot | tojson }}", json.dumps(state.snapshot))
             html = html.replace("{{ snapshot.status }}", str(state.snapshot["status"]))
+            html = html.replace("{{ app_version }}", __version__)
             if state.regression == "remove-tablist":
                 html = html.replace('role="tablist"', 'data-regressed-tablist="true"')
             return self.send_body(200, "text/html; charset=utf-8", html.encode())

@@ -7,7 +7,7 @@ pytest.importorskip("fastapi")
 
 from ghostnode.config import Config
 from ghostnode.models.results import Result, Status
-from ghostnode import web
+from ghostnode import __version__, web
 
 
 @pytest.fixture
@@ -45,22 +45,29 @@ async def test_api_and_html_rendering(monkeypatch):
     assert "Alerts" in page.text
     assert "Dashboard" in page.text
     assert "Setup and readiness" in page.text
-    assert '<link rel="icon" type="image/svg+xml" href="/favicon-v2.svg">' in page.text
+    assert f'<link rel="icon" type="image/svg+xml" href="/favicon-v3.svg">' in page.text
+    assert f'aria-label="Application version">v{__version__}</span>' in page.text
 
 
 @pytest.mark.anyio
 async def test_versioned_favicon_is_cacheable_and_legacy_path_revalidates():
     transport = httpx.ASGITransport(app=web.create_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
-        response = await client.get("/favicon-v2.svg")
+        response = await client.get("/favicon-v3.svg")
+        previous = await client.get("/favicon-v2.svg")
         legacy = await client.get("/favicon.svg")
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("image/svg+xml")
     assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert previous.status_code == 200
+    assert previous.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert 'transform="translate(0 1.25)"' in response.text
+    assert 'transform="translate(0 1.25)"' not in previous.text
     assert legacy.status_code == 200
     assert legacy.headers["cache-control"] == "no-cache, must-revalidate"
     assert 'viewBox="0 0 32 32"' in response.text
     assert 'stroke="#102319"' in response.text and 'stroke-linecap="square"' in response.text
+    assert legacy.text == response.text
     assert len(response.content) < 700
 
 

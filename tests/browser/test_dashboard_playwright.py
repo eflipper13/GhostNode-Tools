@@ -15,6 +15,7 @@ if os.environ.get("GNT_QA_SKIP_BROWSER") == "1":
 pytest.importorskip("playwright", reason="Install the isolated QA dependencies from requirements-browser.txt")
 
 from playwright.sync_api import expect
+from ghostnode import __version__
 
 
 TEMPLATE = Path(__file__).resolve().parents[2] / "ghostnode" / "templates" / "dashboard.html"
@@ -175,12 +176,19 @@ def test_terminal_overview_remains_readable_and_mobile_history_scrolls_naturally
 def test_favicon_status_badge_association_and_desktop_tab_screenshots(page):
     wait_for_dashboard(page)
     page.set_viewport_size({"width": 1366, "height": 768})
-    response = page.request.get(page.url.rstrip("/") + "/favicon-v2.svg")
+    response = page.request.get(page.url.rstrip("/") + "/favicon-v3.svg")
     assert response.status == 200
     assert response.headers.get("content-type", "").startswith("image/svg+xml")
     assert response.headers.get("cache-control") == "public, max-age=31536000, immutable"
     assert "<svg" in response.text()
-    expect(page.locator('link[rel="icon"]')).to_have_attribute("href", "/favicon-v2.svg")
+    expect(page.locator('link[rel="icon"]')).to_have_attribute("href", "/favicon-v3.svg")
+    expect(page.locator(".release-version")).to_have_text(f"v{__version__}")
+    expect(page.locator(".release-version")).to_have_attribute("aria-label", "Application version")
+    old_versioned_asset = page.request.get(page.url.rstrip("/") + "/favicon-v2.svg")
+    assert old_versioned_asset.status == 200
+    assert old_versioned_asset.headers.get("cache-control") == "public, max-age=31536000, immutable"
+    assert 'transform="translate(0 1.25)"' in response.text
+    assert 'transform="translate(0 1.25)"' not in old_versioned_asset.text
     assert page.evaluate("parseFloat(getComputedStyle(document.body).fontSize)") >= 16
     old_asset = page.request.get(page.url.rstrip("/") + "/favicon.svg")
     assert old_asset.status == 200
@@ -209,7 +217,7 @@ def test_favicon_status_badge_association_and_desktop_tab_screenshots(page):
 
 def test_favicon_rasterizes_at_16_and_32_on_light_and_dark_tab_surfaces(page):
     wait_for_dashboard(page)
-    favicon_url = page.url.rstrip("/") + "/favicon-v2.svg"
+    favicon_url = page.url.rstrip("/") + "/favicon-v3.svg"
     page.set_content(f"""<!doctype html><meta charset="utf-8"><style>
       body{{margin:0;padding:24px;background:#d8dfe2;font:14px system-ui;color:#162019}}
       .chrome{{display:flex;align-items:center;gap:12px;padding:18px;margin:0 0 16px;border:1px solid #87918a}}
@@ -223,7 +231,7 @@ def test_favicon_rasterizes_at_16_and_32_on_light_and_dark_tab_surfaces(page):
     <div class="chrome dark"><div class="tab"><img class="tab-icon" width="16" height="16" src="{favicon_url}"><span>GhostNode Tools</span></div><div class="sizes"><img width="16" height="16" src="{favicon_url}"><img width="32" height="32" src="{favicon_url}"></div></div>""")
     page.locator("img").first.evaluate("image => image.decode()")
     raster = page.evaluate("""async () => {
-      const image = new Image(); image.src = '/favicon-v2.svg'; await image.decode();
+      const image = new Image(); image.src = '/favicon-v3.svg'; await image.decode();
       return [16, 32].map(size => {
         const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
         const context = canvas.getContext('2d', {willReadFrequently:true}); context.drawImage(image, 0, 0, size, size);
@@ -232,12 +240,13 @@ def test_favicon_rasterizes_at_16_and_32_on_light_and_dark_tab_surfaces(page):
         for (let y=0;y<size;y++) for (let x=0;x<size;x++) if (pixels[(y*size+x)*4+3] > 0) {
           visible++; minX=Math.min(minX,x); minY=Math.min(minY,y); maxX=Math.max(maxX,x); maxY=Math.max(maxY,y);
         }
-        return {size, visible, width:maxX-minX+1, height:maxY-minY+1};
+        return {size, visible, width:maxX-minX+1, height:maxY-minY+1, centerY:(minY+maxY)/2};
       });
     }""")
     assert [item["size"] for item in raster] == [16, 32]
     assert all(item["visible"] > item["size"] * 2 for item in raster)
     assert all(item["width"] >= item["size"] * 0.6 and item["height"] >= item["size"] * 0.65 for item in raster)
+    assert all(abs(item["centerY"] - (item["size"] - 1) / 2) <= 1 for item in raster)
     VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
     page.screenshot(path=str(VISUAL_ARTIFACTS / "favicon-preview-light-dark-16-32.png"), full_page=True)
 
@@ -293,8 +302,20 @@ def test_theme_contrast_meets_readable_thresholds(page):
     }""")
     assert contrast["text"] >= 7
     assert contrast["muted"] >= 7
-    assert contrast["border"] >= 2
+    assert contrast["border"] >= 3
     assert contrast["focus"] >= 3
+
+
+def test_release_version_and_typography_are_consistent(page):
+    wait_for_dashboard(page)
+    expect(page.locator(".release-version")).to_have_text(f"v{__version__}")
+    page.get_by_role("tab", name="Staking").click()
+    fonts = page.evaluate("""() => ({
+      body:getComputedStyle(document.body).fontFamily,
+      tab:getComputedStyle(document.querySelector('.tab')).fontFamily,
+      accounting:getComputedStyle(document.querySelector('#rewards-intelligence dd:last-of-type')).fontFamily
+    })""")
+    assert fonts["body"] == fonts["tab"] == fonts["accounting"]
 
 
 def test_system_panels_are_balanced_and_activity_labels_stay_wide_on_desktop(page):
@@ -334,10 +355,44 @@ def test_unavailable_chain_activity_metrics_are_not_presented_as_ok(page, dashbo
     page.get_by_role("tab", name="System").click()
     activity = page.locator("#chain-monitoring-metrics")
     expect(activity.locator("h2 .badge")).to_have_text("PARTIAL")
-    expect(activity.locator("details.unavailable-metrics")).not_to_have_attribute("open", "")
+    details = activity.locator("details.activity-diagnostics")
+    expect(details).not_to_have_attribute("open", "")
+    expect(details.locator("summary")).to_have_text("Advanced activity diagnostics")
     expect(activity.get_by_text("Active chain", exact=True)).not_to_be_visible()
-    expect(activity.get_by_text("No activity measurements are available in this response.")).not_to_be_visible()
-    expect(activity).to_contain_text("Unavailable activity measurements (3)")
+    expect(activity.get_by_text("The node has not reported chain activity measurements for this interval.")).not_to_be_visible()
+    expect(activity.get_by_text("3 optional activity measurements are not reported by this node.", exact=False)).not_to_be_visible()
+    details.locator("summary").click()
+    expect(details).to_contain_text("3 optional activity measurements are not reported by this node.")
+    expect(details.locator("dl dt")).to_have_count(3)
+
+
+def test_expanded_activity_diagnostics_do_not_clip_at_desktop_or_mobile_bottom(page, dashboard_server):
+    chain = dashboard_server.state.responses["blocks"]
+    for key in ("observed_blocks", "active_chain_blocks", "orphaned_blocks", "pos_blocks", "wallet_stake_blocks", "reorg_count"):
+        chain["blocks"][key] = None
+    chain["tx_completeness"].update({"percent": None, "complete_blocks": None, "incomplete_blocks": None})
+    wait_for_dashboard(page)
+    VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    for name, width, height in (("desktop", 1366, 768), ("mobile", 390, 844)):
+        page.set_viewport_size({"width": width, "height": height})
+        page.get_by_role("tab", name="System").click()
+        details = page.locator("#chain-monitoring-metrics details.activity-diagnostics")
+        expect(details.locator("summary")).to_be_visible()
+        details.locator("summary").click()
+        expect(details).to_contain_text("9 optional activity measurements are not reported by this node.")
+        last_value = details.locator("dd").last
+        last_value.scroll_into_view_if_needed()
+        bounds = last_value.evaluate("""node => {
+          const box=node.getBoundingClientRect();
+          const panel=document.querySelector('#panel-system').getBoundingClientRect();
+          return {top:box.top,bottom:box.bottom,panelTop:panel.top,panelBottom:panel.bottom,viewport:innerHeight};
+        }""")
+        assert bounds["top"] >= bounds["panelTop"]
+        assert bounds["bottom"] <= min(bounds["panelBottom"], bounds["viewport"]) + 1
+        assert details.evaluate("node => node.scrollHeight >= node.clientHeight")
+        if name == "desktop":
+            assert page.evaluate("document.documentElement.scrollHeight === innerHeight")
+        page.screenshot(path=str(VISUAL_ARTIFACTS / f"activity-diagnostics-expanded-{name}-{width}x{height}.png"), full_page=True)
 
 
 def test_tabs_and_keyboard_navigation(page):
