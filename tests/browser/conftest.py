@@ -133,6 +133,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         state: BrowserState = self.server.browser_state
         parsed = urlsplit(self.path)
+        if parsed.path == "/favicon.svg":
+            svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="#8bd5a2" d="M8 9a8 8 0 0 1 16 0v12a3 3 0 0 1-3 3h-1.5a3.5 3.5 0 0 1-7 0H11a3 3 0 0 1-3-3z"/><circle cx="13" cy="13" r="1.3" fill="#090e0b"/><circle cx="19" cy="13" r="1.3" fill="#090e0b"/></svg>'
+            return self.send_body(200, "image/svg+xml", svg)
         if parsed.path == "/":
             template = TEMPLATE.read_text()
             html = template.replace("{{ snapshot | tojson }}", json.dumps(state.snapshot))
