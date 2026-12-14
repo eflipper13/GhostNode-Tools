@@ -160,5 +160,5 @@ immutable stable tag and GitHub Release, attach the verified source archive and
 `SHA256SUMS`, then download and verify both assets independently. Never delete,
 move or replace historical releases, tags, or assets.
 
-GNT-UX-04 prepares and publishes `v0.3.4`; the prior `v0.3.3` tag and release
-remain unchanged.
+GNT-UX-04 prepared and published `v0.3.4`; GNT-UX-05 prepares `v0.3.5` from
+the reviewed UX merge. Historical tags and releases remain unchanged.
