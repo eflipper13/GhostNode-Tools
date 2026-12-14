@@ -152,6 +152,9 @@ def test_terminal_overview_remains_readable_and_mobile_history_scrolls_naturally
     page.screenshot(path=str(VISUAL_ARTIFACTS / "overview-mobile-390x844.png"), full_page=True)
 
     page.get_by_role("tab", name="History").click()
+    expect(page.locator("#history-indexing details.indexing-diagnostics")).not_to_have_attribute("open", "")
+    chart_widths = page.locator("#performance-history > section.full").evaluate("node => ({chart: node.getBoundingClientRect().width, panel: node.parentElement.getBoundingClientRect().width})")
+    assert chart_widths["chart"] >= chart_widths["panel"] * 0.95
     indexing_rows = page.locator("#history-indexing-details dl").evaluate("""dl => {
       const bounds = node => { const rect = node.getBoundingClientRect(); return {left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom}; };
       const terms = [...dl.querySelectorAll('dt')], values = [...dl.querySelectorAll('dd')];
@@ -161,6 +164,10 @@ def test_terminal_overview_remains_readable_and_mobile_history_scrolls_naturally
     assert all(row["term"]["right"] <= row["value"]["left"] + 1 for row in indexing_rows)
     assert all(row["term"]["left"] >= row["container"]["left"] - 1 and row["value"]["right"] <= row["container"]["right"] + 1 for row in indexing_rows)
     page.screenshot(path=str(VISUAL_ARTIFACTS / "history-mobile-390x844.png"), full_page=True)
+    performance_details = page.locator("#performance-summary").bounding_box()
+    history_width = page.locator("#history-content").bounding_box()
+    assert performance_details and history_width
+    assert performance_details["width"] >= history_width["width"] * 0.9
     assert page.evaluate("document.documentElement.scrollHeight > innerHeight")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
