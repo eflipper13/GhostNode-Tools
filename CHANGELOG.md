@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.3.3
+
+- Add a locally served ghost SVG favicon and improve dashboard typography and
+  status badge association while retaining compact desktop viewport behavior.
+- Modernize Raspberry Pi ARM64 support and hash-locked installation guidance.
+- Add resumable, evidence-based historical staking reward recovery with exact
+  principal/reward attribution and conservative completeness accounting.
+- Redesign the dashboard with accessible tabs, resilient independent API
+  states, exact atomic-unit display, and ARM64 Playwright Chromium QA.
+- Preserve read-only wallet integration, forward-only chain monitoring, and
+  existing production database and wallet safety boundaries.
+
 - Redesigned the dashboard around a compact dark monitoring interface, with
   staking status, estimate, active weight, verified income, and service health
   prioritized in Overview; detailed diagnostics remain available in other tabs.
