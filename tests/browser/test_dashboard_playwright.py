@@ -152,6 +152,14 @@ def test_terminal_overview_remains_readable_and_mobile_history_scrolls_naturally
     page.screenshot(path=str(VISUAL_ARTIFACTS / "overview-mobile-390x844.png"), full_page=True)
 
     page.get_by_role("tab", name="History").click()
+    indexing_rows = page.locator("#history-indexing-details dl").evaluate("dl => {
+      const bounds = node => { const rect = node.getBoundingClientRect(); return {left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom}; };
+      const terms = [...dl.querySelectorAll('dt')], values = [...dl.querySelectorAll('dd')];
+      return terms.map((term, index) => ({term: bounds(term), value: bounds(values[index]), container: bounds(dl)}));
+    }")
+    assert indexing_rows
+    assert all(row["term"]["right"] <= row["value"]["left"] + 1 for row in indexing_rows)
+    assert all(row["term"]["left"] >= row["container"]["left"] - 1 and row["value"]["right"] <= row["container"]["right"] + 1 for row in indexing_rows)
     page.screenshot(path=str(VISUAL_ARTIFACTS / "history-mobile-390x844.png"), full_page=True)
     assert page.evaluate("document.documentElement.scrollHeight > innerHeight")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
