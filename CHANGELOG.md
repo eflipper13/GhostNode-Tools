@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Replace the near-identical v3 ghost favicon with a larger, distinct local
+  SVG mark and separate page, panel, control and status colors for clearer
+  visual hierarchy. Verify rendered contrast ratios and preserve the stable
+  release until operator visual acceptance.
+
 ## 0.3.5
 
 - Show the running application version in the dashboard, improve favicon

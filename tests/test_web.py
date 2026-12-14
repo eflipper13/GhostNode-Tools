@@ -45,7 +45,7 @@ async def test_api_and_html_rendering(monkeypatch):
     assert "Alerts" in page.text
     assert "Dashboard" in page.text
     assert "Setup and readiness" in page.text
-    assert f'<link rel="icon" type="image/svg+xml" href="/favicon-v3.svg">' in page.text
+    assert f'<link rel="icon" type="image/svg+xml" href="/favicon-v4.svg">' in page.text
     assert f'aria-label="Application version">v{__version__}</span>' in page.text
 
 
@@ -53,22 +53,24 @@ async def test_api_and_html_rendering(monkeypatch):
 async def test_versioned_favicon_is_cacheable_and_legacy_path_revalidates():
     transport = httpx.ASGITransport(app=web.create_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
-        response = await client.get("/favicon-v3.svg")
-        previous = await client.get("/favicon-v2.svg")
+        response = await client.get("/favicon-v4.svg")
+        version_three = await client.get("/favicon-v3.svg")
+        version_two = await client.get("/favicon-v2.svg")
         legacy = await client.get("/favicon.svg")
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("image/svg+xml")
     assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
-    assert previous.status_code == 200
-    assert previous.headers["cache-control"] == "public, max-age=31536000, immutable"
-    assert 'transform="translate(0 1.25)"' in response.text
-    assert 'transform="translate(0 1.25)"' not in previous.text
+    assert version_three.status_code == version_two.status_code == 200
+    assert version_three.headers["cache-control"] == version_two.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert response.text != version_three.text
+    assert response.content == (web.BASE_DIR / "static" / "favicon-v4.svg").read_bytes()
+    assert 'fill="#76E6A3"' in response.text
+    assert 'viewBox="0 0 32 32"' in response.text
     assert legacy.status_code == 200
     assert legacy.headers["cache-control"] == "no-cache, must-revalidate"
     assert 'viewBox="0 0 32 32"' in response.text
-    assert 'stroke="#102319"' in response.text and 'stroke-linecap="square"' in response.text
     assert legacy.text == response.text
-    assert len(response.content) < 700
+    assert len(response.content) < 600
 
 
 @pytest.mark.anyio

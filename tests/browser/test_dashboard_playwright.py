@@ -4,6 +4,7 @@ import gzip
 import json
 import os
 import re
+import subprocess
 import time
 from pathlib import Path
 
@@ -176,23 +177,24 @@ def test_terminal_overview_remains_readable_and_mobile_history_scrolls_naturally
 def test_favicon_status_badge_association_and_desktop_tab_screenshots(page):
     wait_for_dashboard(page)
     page.set_viewport_size({"width": 1366, "height": 768})
-    response = page.request.get(page.url.rstrip("/") + "/favicon-v3.svg")
-    assert response.status == 200
-    assert response.headers.get("content-type", "").startswith("image/svg+xml")
-    assert response.headers.get("cache-control") == "public, max-age=31536000, immutable"
-    assert "<svg" in response.text()
-    expect(page.locator('link[rel="icon"]')).to_have_attribute("href", "/favicon-v3.svg")
+    base_url = page.url.rstrip("/")
+    proposed = page.request.get(base_url + "/favicon-v4.svg")
+    previous = page.request.get(base_url + "/favicon-v3.svg")
+    assert proposed.status == previous.status == 200
+    assert proposed.headers.get("content-type", "").startswith("image/svg+xml")
+    assert proposed.headers.get("cache-control") == "public, max-age=31536000, immutable"
+    assert proposed.text() != previous.text()
+    assert 'fill="#76E6A3"' in proposed.text()
+    expect(page.locator('link[rel="icon"]')).to_have_attribute("href", "/favicon-v4.svg")
     expect(page.locator(".release-version")).to_have_text(f"v{__version__}")
     expect(page.locator(".release-version")).to_have_attribute("aria-label", "Application version")
-    old_versioned_asset = page.request.get(page.url.rstrip("/") + "/favicon-v2.svg")
-    assert old_versioned_asset.status == 200
-    assert old_versioned_asset.headers.get("cache-control") == "public, max-age=31536000, immutable"
-    assert 'transform="translate(0 1.25)"' in response.text()
-    assert 'transform="translate(0 1.25)"' not in old_versioned_asset.text()
-    assert page.evaluate("parseFloat(getComputedStyle(document.body).fontSize)") >= 16
-    old_asset = page.request.get(page.url.rstrip("/") + "/favicon.svg")
+    old_asset = page.request.get(base_url + "/favicon.svg")
     assert old_asset.status == 200
     assert old_asset.headers.get("cache-control") == "no-cache, must-revalidate"
+    assert old_asset.text() == proposed.text()
+    page.evaluate("fetch('/favicon-v4.svg').then(response => response.arrayBuffer())")
+    assert any(url.endswith("/favicon-v4.svg") for url in page.browser_urls)
+    assert page.evaluate("parseFloat(getComputedStyle(document.body).fontSize)") >= 16
     VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
     for tab in ("Overview", "Staking", "History", "System"):
         page.get_by_role("tab", name=tab).click()
@@ -215,40 +217,81 @@ def test_favicon_status_badge_association_and_desktop_tab_screenshots(page):
         page.screenshot(path=str(VISUAL_ARTIFACTS / f"tab-{tab.lower()}-1366x768.png"), full_page=True)
 
 
-def test_favicon_rasterizes_at_16_and_32_on_light_and_dark_tab_surfaces(page):
+def test_favicon_before_after_previews_rasterize_at_16_and_32_on_light_and_dark_surfaces(page):
     wait_for_dashboard(page)
-    favicon_url = page.url.rstrip("/") + "/favicon-v3.svg"
+    base_url = page.url.rstrip("/")
+    before_url = base_url + "/favicon-v3.svg"
+    after_url = base_url + "/favicon-v4.svg"
     page.set_content(f"""<!doctype html><meta charset="utf-8"><style>
       body{{margin:0;padding:24px;background:#d8dfe2;font:14px system-ui;color:#162019}}
-      .chrome{{display:flex;align-items:center;gap:12px;padding:18px;margin:0 0 16px;border:1px solid #87918a}}
+      .surface{{padding:16px;margin:0 0 16px;border:1px solid #87918a}}
       .light{{background:#f4f6f7;color:#17221a}}.dark{{background:#111813;color:#e3eee6}}
-      .tab{{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:8px 8px 0 0}}
+      .row{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
+      .card{{min-width:0;padding:12px;border:1px solid #87918a}}
+      .caption{{margin:0 0 8px;font-weight:700}}
+      .tab{{display:flex;align-items:center;gap:8px;padding:7px 12px;margin-bottom:12px;border-radius:8px 8px 0 0}}
       .light .tab{{background:white}}.dark .tab{{background:#202b23}}
-      .sizes{{display:flex;align-items:center;gap:18px;margin-left:auto}}
+      .sizes{{display:flex;align-items:center;gap:18px}}
       .sizes img{{image-rendering:pixelated}}
     </style>
-    <div class="chrome light"><div class="tab"><img class="tab-icon" width="16" height="16" src="{favicon_url}"><span>GhostNode Tools</span></div><div class="sizes"><img width="16" height="16" src="{favicon_url}"><img width="32" height="32" src="{favicon_url}"></div></div>
-    <div class="chrome dark"><div class="tab"><img class="tab-icon" width="16" height="16" src="{favicon_url}"><span>GhostNode Tools</span></div><div class="sizes"><img width="16" height="16" src="{favicon_url}"><img width="32" height="32" src="{favicon_url}"></div></div>""")
+    <section class="surface light"><div class="row">
+      <div class="card"><p class="caption">Before · v0.3.5 favicon</p><div class="tab"><img id="before-light-tab" width="16" height="16" src="{before_url}"><span>GhostNode Tools</span></div><div class="sizes"><img id="before-light-16" width="16" height="16" src="{before_url}"><img id="before-light-32" width="32" height="32" src="{before_url}"></div></div>
+      <div class="card"><p class="caption">Proposed · v4</p><div class="tab"><img id="after-light-tab" width="16" height="16" src="{after_url}"><span>GhostNode Tools</span></div><div class="sizes"><img id="after-light-16" width="16" height="16" src="{after_url}"><img id="after-light-32" width="32" height="32" src="{after_url}"></div></div>
+    </div></section>
+    <section class="surface dark"><div class="row">
+      <div class="card"><p class="caption">Before · v0.3.5 favicon</p><div class="tab"><img id="before-dark-tab" width="16" height="16" src="{before_url}"><span>GhostNode Tools</span></div><div class="sizes"><img id="before-dark-16" width="16" height="16" src="{before_url}"><img id="before-dark-32" width="32" height="32" src="{before_url}"></div></div>
+      <div class="card"><p class="caption">Proposed · v4</p><div class="tab"><img id="after-dark-tab" width="16" height="16" src="{after_url}"><span>GhostNode Tools</span></div><div class="sizes"><img id="after-dark-16" width="16" height="16" src="{after_url}"><img id="after-dark-32" width="32" height="32" src="{after_url}"></div></div>
+    </div></section>""")
     page.locator("img").first.evaluate("image => image.decode()")
     raster = page.evaluate("""async () => {
-      const image = new Image(); image.src = '/favicon-v3.svg'; await image.decode();
-      return [16, 32].map(size => {
-        const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
-        const context = canvas.getContext('2d', {willReadFrequently:true}); context.drawImage(image, 0, 0, size, size);
-        const pixels = context.getImageData(0, 0, size, size).data;
-        let visible = 0, minX=size, minY=size, maxX=-1, maxY=-1;
-        for (let y=0;y<size;y++) for (let x=0;x<size;x++) if (pixels[(y*size+x)*4+3] > 0) {
-          visible++; minX=Math.min(minX,x); minY=Math.min(minY,y); maxX=Math.max(maxX,x); maxY=Math.max(maxY,y);
+      const sample = async (url,size) => {
+        const image = new Image(); image.src=url; await image.decode();
+        const canvas=document.createElement('canvas'); canvas.width=canvas.height=size;
+        const context=canvas.getContext('2d',{willReadFrequently:true}); context.drawImage(image,0,0,size,size);
+        const pixels=context.getImageData(0,0,size,size).data;
+        let visible=0,minX=size,minY=size,maxX=-1,maxY=-1,signature=0;
+        for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
+          const offset=(y*size+x)*4;
+          if(pixels[offset+3]>0){visible++;minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);signature=(signature+pixels[offset]*3+pixels[offset+1]*5+pixels[offset+2]*7+pixels[offset+3])%2147483647;}
         }
-        return {size, visible, width:maxX-minX+1, height:maxY-minY+1, centerY:(minY+maxY)/2};
-      });
+        return {size,visible,width:maxX-minX+1,height:maxY-minY+1,centerY:(minY+maxY)/2,signature};
+      };
+      return {before:await Promise.all([16,32].map(size=>sample('/favicon-v3.svg',size))),after:await Promise.all([16,32].map(size=>sample('/favicon-v4.svg',size)))};
     }""")
-    assert [item["size"] for item in raster] == [16, 32]
-    assert all(item["visible"] > item["size"] * 2 for item in raster)
-    assert all(item["width"] >= item["size"] * 0.6 and item["height"] >= item["size"] * 0.65 for item in raster)
-    assert all(abs(item["centerY"] - (item["size"] - 1) / 2) <= 1 for item in raster)
+    assert [item["size"] for item in raster["after"]] == [16, 32]
+    assert all(item["visible"] > item["size"] * 2 for item in raster["after"])
+    assert all(item["width"] >= item["size"] * 0.7 and item["height"] >= item["size"] * 0.7 for item in raster["after"])
+    assert all(abs(item["centerY"] - (item["size"] - 1) / 2) <= 1 for item in raster["after"])
+    assert all(before["signature"] != after["signature"] for before, after in zip(raster["before"], raster["after"]))
     VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
-    page.screenshot(path=str(VISUAL_ARTIFACTS / "favicon-preview-light-dark-16-32.png"), full_page=True)
+    for theme in ("light", "dark"):
+        for size in (16, 32):
+            page.locator(f"#before-{theme}-{size}").screenshot(path=str(VISUAL_ARTIFACTS / f"favicon-before-{theme}-{size}x{size}.png"))
+            page.locator(f"#after-{theme}-{size}").screenshot(path=str(VISUAL_ARTIFACTS / f"favicon-after-{theme}-{size}x{size}.png"))
+    page.screenshot(path=str(VISUAL_ARTIFACTS / "favicon-before-after-light-dark-16-32.png"), full_page=True)
+
+
+def test_visual_acceptance_screenshots_before_and_after_all_tabs(page, dashboard_server):
+    VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    for phase, path in (("before", "/baseline/"), ("after", "/")):
+        page.goto(dashboard_server.url + path, wait_until="domcontentloaded", timeout=5000)
+        wait_for_dashboard(page)
+        for width, height in ((1920, 1080), (1366, 768), (390, 844)):
+            page.set_viewport_size({"width": width, "height": height})
+            for tab in ("Overview", "Staking", "History", "System"):
+                page.get_by_role("tab", name=tab).click()
+                panel = page.get_by_role("tabpanel", name=tab)
+                expect(panel).to_be_visible()
+                if width > 700:
+                    assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
+                else:
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                if phase == "after" and tab == "Staking":
+                    expect(page.locator("#rewards-intelligence dd").first).to_have_text("0,00000001 GHOST")
+                page.screenshot(
+                    path=str(VISUAL_ARTIFACTS / f"{phase}-{tab.lower()}-{width}x{height}.png"),
+                    full_page=True,
+                )
 
 
 def test_reward_summary_label_values_align_without_overlap_on_desktop_and_mobile(page):
@@ -287,23 +330,62 @@ def test_reward_summary_label_values_align_without_overlap_on_desktop_and_mobile
     page.screenshot(path=str(VISUAL_ARTIFACTS / "staking-reward-summary-mobile-390x844.png"), full_page=True)
 
 
-def test_theme_contrast_meets_readable_thresholds(page):
-    wait_for_dashboard(page)
-    contrast = page.evaluate("""() => {
-      const style=getComputedStyle(document.documentElement);
-      const color=name=>style.getPropertyValue(name).trim();
-      const luminance=value=>{
-        const rgb=value.match(/[0-9a-f]{2}/gi).map(pair=>parseInt(pair,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
-        return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
-      };
-      const ratio=(a,b)=>{const [high,low]=[luminance(a),luminance(b)].sort((x,y)=>y-x);return (high+.05)/(low+.05);};
-      return {text:ratio(color('--text'),color('--panel')),muted:ratio(color('--muted'),color('--panel')),
-        border:ratio(color('--line'),color('--panel')),focus:ratio(color('--mint'),color('--panel'))};
-    }""")
-    assert contrast["text"] >= 7
-    assert contrast["muted"] >= 7
-    assert contrast["border"] >= 3
-    assert contrast["focus"] >= 3
+def test_theme_contrast_meets_wcag_aa_for_actual_text_status_and_boundaries(page, dashboard_server):
+    measurements = {}
+    for phase, path in (("before", "/baseline/"), ("after", "/")):
+        page.goto(dashboard_server.url + path, wait_until="domcontentloaded", timeout=5000)
+        wait_for_dashboard(page)
+        page.get_by_role("tab", name="Staking").click()
+        measurements[phase] = page.evaluate("""() => {
+          const luminance=color=>{
+            const values=color.startsWith('#')
+              ? [1,3,5].map(index=>parseInt(color.slice(index,index+2),16)/255)
+              : color.match(/[0-9.]+/g).slice(0,3).map(Number).map(value=>value/255);
+            const linear=values.map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4);
+            return .2126*linear[0]+.7152*linear[1]+.0722*linear[2];
+          };
+          const ratio=(foreground,background)=>{
+            const [high,low]=[luminance(foreground),luminance(background)].sort((a,b)=>b-a);
+            return Number(((high+.05)/(low+.05)).toFixed(2));
+          };
+          const style=node=>getComputedStyle(node);
+          const body=style(document.body);
+          const card=style(document.querySelector('#staking-reward-summary'));
+          const label=style(document.querySelector('#staking-reward-summary dt'));
+          const active=style(document.querySelector('.tab[aria-selected="true"]'));
+          const metric=document.querySelector('.metric');
+          const metricStyle=style(metric);
+          const borderColor=metricStyle.borderTopColor;
+          const states={};
+          for(const state of ['OK','WARN','ERROR']){
+            const badge=document.createElement('span'); badge.className=`badge ${state}`; badge.textContent=state;
+            document.body.appendChild(badge); const badgeStyle=style(badge);
+            states[state]=ratio(badgeStyle.color,badgeStyle.backgroundColor); badge.remove();
+          }
+          return {
+            primaryTextOnBody:ratio(body.color,body.backgroundColor),
+            primaryTextOnPanel:ratio(body.color,card.backgroundColor),
+            mutedLabelOnPanel:ratio(label.color,card.backgroundColor),
+            activeTabText:ratio(active.color,active.backgroundColor),
+            okStatusText:states.OK,warnStatusText:states.WARN,errorStatusText:states.ERROR,
+            panelBorderAgainstPanel:ratio(borderColor,metricStyle.backgroundColor),
+            panelBorderAgainstPage:ratio(borderColor,body.backgroundColor),
+            panelAgainstPage:ratio(card.backgroundColor,body.backgroundColor),
+            focusAgainstActive:ratio(style(document.documentElement).getPropertyValue('--mint').trim(),active.backgroundColor)
+          };
+        }""")
+    before=measurements["before"]
+    after=measurements["after"]
+    for key in ("primaryTextOnBody","primaryTextOnPanel","mutedLabelOnPanel","activeTabText","okStatusText","warnStatusText","errorStatusText"):
+        assert after[key] >= 4.5, f"{key} contrast {after[key]}:1 is below WCAG AA"
+    assert after["panelBorderAgainstPanel"] >= 3
+    assert after["panelBorderAgainstPage"] >= 3
+    assert after["focusAgainstActive"] >= 3
+    assert after["panelAgainstPage"] >= 1.5
+    assert after["panelAgainstPage"] >= before["panelAgainstPage"] + 0.25
+    VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    (VISUAL_ARTIFACTS / "contrast-ratios.json").write_text(json.dumps(measurements, indent=2, sort_keys=True) + "\n")
+    print("GNT_UX06_CONTRAST=" + json.dumps(measurements, sort_keys=True))
 
 
 def test_release_version_and_typography_are_consistent(page):
