@@ -178,22 +178,23 @@ def test_favicon_status_badge_association_and_desktop_tab_screenshots(page):
     wait_for_dashboard(page)
     page.set_viewport_size({"width": 1366, "height": 768})
     base_url = page.url.rstrip("/")
-    proposed = page.request.get(base_url + "/favicon-concept-1.svg")
+    proposed = page.request.get(base_url + "/favicon-concept-3.svg")
     previous = page.request.get(base_url + "/favicon-v3.svg")
     assert proposed.status == previous.status == 200
     assert proposed.headers.get("content-type", "").startswith("image/svg+xml")
     assert proposed.headers.get("cache-control") == "no-cache, must-revalidate"
     assert proposed.text() != previous.text()
-    assert 'fill="#B59AFF"' in proposed.text() and 'stroke="#F1EEFA"' in proposed.text()
-    expect(page.locator('link[rel="icon"]')).to_have_attribute("href", "/favicon-concept-1.svg")
+    assert 'stroke="#B59AFF"' in proposed.text() and 'stroke="#F1EEFA"' in proposed.text()
+    assert 'fill="#B6FF00"' in proposed.text()
+    expect(page.locator('link[rel="icon"]')).to_have_attribute("href", "/favicon-concept-3.svg")
     expect(page.locator(".release-version")).to_have_text(f"v{__version__}")
     expect(page.locator(".release-version")).to_have_attribute("aria-label", "Application version")
     old_asset = page.request.get(base_url + "/favicon.svg")
     assert old_asset.status == 200
     assert old_asset.headers.get("cache-control") == "no-cache, must-revalidate"
     assert old_asset.text() != proposed.text()
-    page.evaluate("fetch('/favicon-concept-1.svg').then(response => response.arrayBuffer())")
-    assert any(url.endswith("/favicon-concept-1.svg") for url in page.browser_urls)
+    page.evaluate("fetch('/favicon-concept-3.svg').then(response => response.arrayBuffer())")
+    assert any(url.endswith("/favicon-concept-3.svg") for url in page.browser_urls)
     assert page.evaluate("parseFloat(getComputedStyle(document.body).fontSize)") >= 16
     VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
     for tab in ("Overview", "Staking", "History", "System"):
@@ -221,7 +222,7 @@ def test_favicon_before_after_previews_rasterize_at_16_and_32_on_light_and_dark_
     wait_for_dashboard(page)
     base_url = page.url.rstrip("/")
     before_url = base_url + "/favicon-v3.svg"
-    after_url = base_url + "/favicon-concept-1.svg"
+    after_url = base_url + "/favicon-concept-3.svg"
     page.set_content(f"""<!doctype html><meta charset="utf-8"><style>
       body{{margin:0;padding:24px;background:#d8dfe2;font:14px system-ui;color:#162019}}
       .surface{{padding:16px;margin:0 0 16px;border:1px solid #87918a}}
@@ -236,11 +237,11 @@ def test_favicon_before_after_previews_rasterize_at_16_and_32_on_light_and_dark_
     </style>
     <section class="surface light"><div class="row">
       <div class="card"><p class="caption">Before · v0.3.5 favicon</p><div class="tab"><img id="before-light-tab" width="16" height="16" src="{before_url}"><span>GhostNode Tools</span></div><div class="sizes"><img id="before-light-16" width="16" height="16" src="{before_url}"><img id="before-light-32" width="32" height="32" src="{before_url}"></div></div>
-      <div class="card"><p class="caption">Proposed · Concept 1</p><div class="tab"><img id="after-light-tab" width="16" height="16" src="{after_url}"><span>GhostNode Tools</span></div><div class="sizes"><img id="after-light-16" width="16" height="16" src="{after_url}"><img id="after-light-32" width="32" height="32" src="{after_url}"></div></div>
+      <div class="card"><p class="caption">Selected · Concept 3 · Signal</p><div class="tab"><img id="after-light-tab" width="16" height="16" src="{after_url}"><span>GhostNode Tools</span></div><div class="sizes"><img id="after-light-16" width="16" height="16" src="{after_url}"><img id="after-light-32" width="32" height="32" src="{after_url}"></div></div>
     </div></section>
     <section class="surface dark"><div class="row">
       <div class="card"><p class="caption">Before · v0.3.5 favicon</p><div class="tab"><img id="before-dark-tab" width="16" height="16" src="{before_url}"><span>GhostNode Tools</span></div><div class="sizes"><img id="before-dark-16" width="16" height="16" src="{before_url}"><img id="before-dark-32" width="32" height="32" src="{before_url}"></div></div>
-      <div class="card"><p class="caption">Proposed · Concept 1</p><div class="tab"><img id="after-dark-tab" width="16" height="16" src="{after_url}"><span>GhostNode Tools</span></div><div class="sizes"><img id="after-dark-16" width="16" height="16" src="{after_url}"><img id="after-dark-32" width="32" height="32" src="{after_url}"></div></div>
+      <div class="card"><p class="caption">Selected · Concept 3 · Signal</p><div class="tab"><img id="after-dark-tab" width="16" height="16" src="{after_url}"><span>GhostNode Tools</span></div><div class="sizes"><img id="after-dark-16" width="16" height="16" src="{after_url}"><img id="after-dark-32" width="32" height="32" src="{after_url}"></div></div>
     </div></section>""")
     page.locator("img").first.evaluate("image => image.decode()")
     raster = page.evaluate("""async () => {
@@ -256,7 +257,7 @@ def test_favicon_before_after_previews_rasterize_at_16_and_32_on_light_and_dark_
         }
         return {size,visible,width:maxX-minX+1,height:maxY-minY+1,centerY:(minY+maxY)/2,signature};
       };
-      return {before:await Promise.all([16,32].map(size=>sample('/favicon-v3.svg',size))),after:await Promise.all([16,32].map(size=>sample('/favicon-concept-1.svg',size)))};
+      return {before:await Promise.all([16,32].map(size=>sample('/favicon-v3.svg',size))),after:await Promise.all([16,32].map(size=>sample('/favicon-concept-3.svg',size)))};
     }""")
     assert [item["size"] for item in raster["after"]] == [16, 32]
     assert all(item["visible"] > item["size"] * 2 for item in raster["after"])
@@ -381,7 +382,7 @@ def test_purple_neon_palette_separates_surfaces_and_statuses(page):
         ratios:{primaryTextOnPanel:ratio(getComputedStyle(document.body).color,mainPanel),mutedLabelOnRaised:ratio(getComputedStyle(document.querySelector('.metric-label')).color,card),healthyValue:ratio(healthy,card),activeTabText:ratio(active.color,active.backgroundColor),panelBorder:ratio(border,card),raisedToPanel:ratio(card,mainPanel),panelToPage:ratio(mainPanel,pageColor)}
       };
     }""")
-    expected = {"background":"#0C0D13","panel":"#20202D","raised":"#2C293C","line":"#4D4566","purple":"#B59AFF","active":"#493479","healthy":"#B6FF00","text":"#F1EEFA","muted":"#BEB6D0"}
+    expected = {"background":"#0C0D13","panel":"#302B3C","raised":"#46405E","line":"#71658B","purple":"#B59AFF","active":"#493479","healthy":"#B6FF00","text":"#F1EEFA","muted":"#BEB6D0"}
     assert values["palette"] == expected
     assert values["rendered"]["healthy"] == "rgb(182, 255, 0)"
     assert values["ratios"]["primaryTextOnPanel"] >= 4.5
@@ -389,7 +390,8 @@ def test_purple_neon_palette_separates_surfaces_and_statuses(page):
     assert values["ratios"]["healthyValue"] >= 4.5
     assert values["ratios"]["activeTabText"] >= 4.5
     assert values["ratios"]["panelBorder"] >= 3
-    assert values["ratios"]["raisedToPanel"] > 1
+    assert values["ratios"]["panelToPage"] >= 1.35
+    assert values["ratios"]["raisedToPanel"] >= 1.3
     VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
     (VISUAL_ARTIFACTS / "purple-neon-surface-measurements.json").write_text(
         json.dumps(values, indent=2, sort_keys=True) + "\n", encoding="utf-8"
@@ -485,8 +487,8 @@ def test_theme_contrast_meets_wcag_aa_for_actual_text_status_and_boundaries(page
     assert after["panelBorderAgainstPanel"] >= 3
     assert after["panelBorderAgainstPage"] >= 3
     assert after["focusAgainstActive"] >= 3
-    assert after["panelAgainstPage"] > 1
-    assert after["raisedAgainstPanel"] > 1
+    assert after["panelAgainstPage"] >= 1.35
+    assert after["raisedAgainstPanel"] >= 1.3
     VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
     (VISUAL_ARTIFACTS / "contrast-ratios.json").write_text(json.dumps(measurements, indent=2, sort_keys=True) + "\n")
     print("GNT_UX06_CONTRAST=" + json.dumps(measurements, sort_keys=True))

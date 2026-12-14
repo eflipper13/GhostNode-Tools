@@ -45,7 +45,7 @@ async def test_api_and_html_rendering(monkeypatch):
     assert "Alerts" in page.text
     assert "Dashboard" in page.text
     assert "Setup and readiness" in page.text
-    assert f'<link rel="icon" type="image/svg+xml" href="/favicon-concept-1.svg">' in page.text
+    assert f'<link rel="icon" type="image/svg+xml" href="/favicon-concept-3.svg">' in page.text
     assert f'aria-label="Application version">v{__version__}</span>' in page.text
 
 

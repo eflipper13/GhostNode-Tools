@@ -96,7 +96,8 @@ System at 1366x768 and 1920x1080. It also creates three local ghost favicon
 concepts with actual 16x16 and 32x32 raster previews against light and dark tab
 surfaces. Raster checks measure visible silhouette size, optical centering, and
 pixel-level distinction between concepts. Palette checks assert requested
-purple and neon-green tokens, distinguish page/panel/card surfaces, and measure
-rendered text, status, active-tab, and border contrast. The screenshots are
-reviewed before selecting a design; this suite does not authorize release or
-production deployment.
+purple and neon-green tokens, minimum 1.35:1 panel-to-page and 1.3:1 card-to-
+panel fill separation, and rendered text, status, active-tab, and border
+contrast. The selected Signal favicon is checked as the document icon and
+rasterized at 16x16 and 32x32. Screenshots are reviewed before visual
+acceptance; this suite does not authorize release or production deployment.

@@ -6,9 +6,9 @@
   SVG mark and separate page, panel, control and status colors for clearer
   visual hierarchy. Verify rendered contrast ratios and preserve the stable
   release until operator visual acceptance.
-- Prepare an unmerged purple and neon-green visual-selection proposal with
-  three locally served ghost favicon concepts and before/after desktop captures.
-  Publication and production deployment remain blocked on operator selection.
+- Strengthen purple and neon-green surface separation in the visual proposal,
+  select the Signal ghost favicon, and refresh before/after desktop captures.
+  Publication and production deployment remain blocked on final visual acceptance.
 
 ## 0.3.5
 
