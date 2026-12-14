@@ -372,6 +372,7 @@ def test_expanded_activity_diagnostics_do_not_clip_at_desktop_or_mobile_bottom(p
         chain["blocks"][key] = None
     chain["tx_completeness"].update({"percent": None, "complete_blocks": None, "incomplete_blocks": None})
     wait_for_dashboard(page)
+    page.get_by_role("button", name="Refresh").click()
     VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
     for name, width, height in (("desktop", 1366, 768), ("mobile", 390, 844)):
         page.set_viewport_size({"width": width, "height": height})
