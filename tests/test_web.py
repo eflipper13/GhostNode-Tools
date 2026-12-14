@@ -45,19 +45,22 @@ async def test_api_and_html_rendering(monkeypatch):
     assert "Alerts" in page.text
     assert "Dashboard" in page.text
     assert "Setup and readiness" in page.text
-    assert '<link rel="icon" type="image/svg+xml" href="/favicon.svg">' in page.text
+    assert '<link rel="icon" type="image/svg+xml" href="/favicon-v2.svg">' in page.text
 
 
 @pytest.mark.anyio
-async def test_local_ghost_favicon_response_is_cacheable_svg():
+async def test_versioned_favicon_is_cacheable_and_legacy_path_revalidates():
     transport = httpx.ASGITransport(app=web.create_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
-        response = await client.get("/favicon.svg")
+        response = await client.get("/favicon-v2.svg")
+        legacy = await client.get("/favicon.svg")
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("image/svg+xml")
-    assert response.headers["cache-control"] == "public, max-age=86400"
+    assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert legacy.status_code == 200
+    assert legacy.headers["cache-control"] == "no-cache, must-revalidate"
     assert 'viewBox="0 0 32 32"' in response.text
-    assert 'stroke="#d5f3dc"' in response.text and response.text.count("<circle") == 2
+    assert 'stroke="#102319"' in response.text and 'stroke-linecap="square"' in response.text
     assert len(response.content) < 700
 
 

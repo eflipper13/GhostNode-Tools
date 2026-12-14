@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Repair dashboard Reward Summary and System layouts, strengthen terminal-theme
+  contrast, and replace the ghost favicon with a versioned cache-safe SVG.
+
 ## 0.3.3
 
 - Add a locally served ghost SVG favicon and improve dashboard typography and
