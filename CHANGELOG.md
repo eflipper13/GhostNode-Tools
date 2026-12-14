@@ -2,14 +2,17 @@
 
 ## Unreleased
 
-- Replace the near-identical v3 ghost favicon with a larger, distinct local
-  SVG mark and separate page, panel, control and status colors for clearer
-  visual hierarchy. Verify rendered contrast ratios and preserve the stable
-  release until operator visual acceptance.
-- Strengthen purple and neon-green surface separation in the visual proposal,
-  select the Signal ghost favicon, and refresh before/after desktop captures.
-  Keep the two unselected icon concepts as browser-test fixtures only.
-  Publication and production deployment remain blocked on final visual acceptance.
+## 0.3.6
+
+- Finalize the purple and neon-green dashboard identity with stronger panel and
+  card separation, a selected purple navigation state, near-white values, and
+  bright `#B6FF00` healthy states.
+- Select the locally served Signal ghost favicon, verify it at 16x16 and 32x32,
+  and keep unselected concepts in browser-test fixtures only.
+- Verify all dashboard tabs at desktop and mobile sizes using isolated ARM64
+  Playwright QA; preserve exact financial formatting and read-only operation.
+- Preserve wallet history, staking state, financial records, and the forward-only
+  chain baseline; no backend or SQLite schema changes.
 
 ## 0.3.5
 
