@@ -89,3 +89,14 @@ To verify that the accessibility assertion catches an intentional regression,
 the CI job removes the tablist role from the test-served HTML and confirms that
 the tab-navigation test fails. This mutation exists only in the local test
 server and is never applied to the application template.
+
+The visual-selection follow-up captures the exact v0.3.5 release baseline and
+the proposed purple/neon-green dashboard for Overview, Staking, History, and
+System at 1366x768 and 1920x1080. It also creates three local ghost favicon
+concepts with actual 16x16 and 32x32 raster previews against light and dark tab
+surfaces. Raster checks measure visible silhouette size, optical centering, and
+pixel-level distinction between concepts. Palette checks assert requested
+purple and neon-green tokens, distinguish page/panel/card surfaces, and measure
+rendered text, status, active-tab, and border contrast. The screenshots are
+reviewed before selecting a design; this suite does not authorize release or
+production deployment.

@@ -45,7 +45,7 @@ async def test_api_and_html_rendering(monkeypatch):
     assert "Alerts" in page.text
     assert "Dashboard" in page.text
     assert "Setup and readiness" in page.text
-    assert f'<link rel="icon" type="image/svg+xml" href="/favicon-v4.svg">' in page.text
+    assert f'<link rel="icon" type="image/svg+xml" href="/favicon-concept-1.svg">' in page.text
     assert f'aria-label="Application version">v{__version__}</span>' in page.text
 
 
@@ -71,6 +71,20 @@ async def test_versioned_favicon_is_cacheable_and_legacy_path_revalidates():
     assert 'viewBox="0 0 32 32"' in response.text
     assert legacy.text == response.text
     assert len(response.content) < 600
+
+
+@pytest.mark.anyio
+async def test_three_local_favicon_concepts_are_available_for_visual_selection():
+    transport = httpx.ASGITransport(app=web.create_app())
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        responses = [await client.get(f"/favicon-concept-{concept}.svg") for concept in (1, 2, 3)]
+        missing = await client.get("/favicon-concept-4.svg")
+    assert all(response.status_code == 200 for response in responses)
+    assert all(response.headers["content-type"].startswith("image/svg+xml") for response in responses)
+    assert all(response.headers["cache-control"] == "no-cache, must-revalidate" for response in responses)
+    assert all(len(response.content) < 700 for response in responses)
+    assert len({response.content for response in responses}) == 3
+    assert missing.status_code == 404
 
 
 @pytest.mark.anyio

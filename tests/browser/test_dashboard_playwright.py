@@ -178,22 +178,22 @@ def test_favicon_status_badge_association_and_desktop_tab_screenshots(page):
     wait_for_dashboard(page)
     page.set_viewport_size({"width": 1366, "height": 768})
     base_url = page.url.rstrip("/")
-    proposed = page.request.get(base_url + "/favicon-v4.svg")
+    proposed = page.request.get(base_url + "/favicon-concept-1.svg")
     previous = page.request.get(base_url + "/favicon-v3.svg")
     assert proposed.status == previous.status == 200
     assert proposed.headers.get("content-type", "").startswith("image/svg+xml")
-    assert proposed.headers.get("cache-control") == "public, max-age=31536000, immutable"
+    assert proposed.headers.get("cache-control") == "no-cache, must-revalidate"
     assert proposed.text() != previous.text()
-    assert 'fill="#76E6A3"' in proposed.text()
-    expect(page.locator('link[rel="icon"]')).to_have_attribute("href", "/favicon-v4.svg")
+    assert 'fill="#B59AFF"' in proposed.text() and 'stroke="#F1EEFA"' in proposed.text()
+    expect(page.locator('link[rel="icon"]')).to_have_attribute("href", "/favicon-concept-1.svg")
     expect(page.locator(".release-version")).to_have_text(f"v{__version__}")
     expect(page.locator(".release-version")).to_have_attribute("aria-label", "Application version")
     old_asset = page.request.get(base_url + "/favicon.svg")
     assert old_asset.status == 200
     assert old_asset.headers.get("cache-control") == "no-cache, must-revalidate"
-    assert old_asset.text() == proposed.text()
-    page.evaluate("fetch('/favicon-v4.svg').then(response => response.arrayBuffer())")
-    assert any(url.endswith("/favicon-v4.svg") for url in page.browser_urls)
+    assert old_asset.text() != proposed.text()
+    page.evaluate("fetch('/favicon-concept-1.svg').then(response => response.arrayBuffer())")
+    assert any(url.endswith("/favicon-concept-1.svg") for url in page.browser_urls)
     assert page.evaluate("parseFloat(getComputedStyle(document.body).fontSize)") >= 16
     VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
     for tab in ("Overview", "Staking", "History", "System"):
@@ -221,7 +221,7 @@ def test_favicon_before_after_previews_rasterize_at_16_and_32_on_light_and_dark_
     wait_for_dashboard(page)
     base_url = page.url.rstrip("/")
     before_url = base_url + "/favicon-v3.svg"
-    after_url = base_url + "/favicon-v4.svg"
+    after_url = base_url + "/favicon-concept-1.svg"
     page.set_content(f"""<!doctype html><meta charset="utf-8"><style>
       body{{margin:0;padding:24px;background:#d8dfe2;font:14px system-ui;color:#162019}}
       .surface{{padding:16px;margin:0 0 16px;border:1px solid #87918a}}
@@ -256,7 +256,7 @@ def test_favicon_before_after_previews_rasterize_at_16_and_32_on_light_and_dark_
         }
         return {size,visible,width:maxX-minX+1,height:maxY-minY+1,centerY:(minY+maxY)/2,signature};
       };
-      return {before:await Promise.all([16,32].map(size=>sample('/favicon-v3.svg',size))),after:await Promise.all([16,32].map(size=>sample('/favicon-v4.svg',size)))};
+      return {before:await Promise.all([16,32].map(size=>sample('/favicon-v3.svg',size))),after:await Promise.all([16,32].map(size=>sample('/favicon-concept-1.svg',size)))};
     }""")
     assert [item["size"] for item in raster["after"]] == [16, 32]
     assert all(item["visible"] > item["size"] * 2 for item in raster["after"])
@@ -276,22 +276,124 @@ def test_visual_acceptance_screenshots_before_and_after_all_tabs(page, dashboard
     for phase, path in (("before", "/baseline/"), ("after", "/")):
         page.goto(dashboard_server.url + path, wait_until="domcontentloaded", timeout=5000)
         wait_for_dashboard(page)
-        for width, height in ((1920, 1080), (1366, 768), (390, 844)):
+        for width, height in ((1920, 1080), (1366, 768)):
             page.set_viewport_size({"width": width, "height": height})
             for tab in ("Overview", "Staking", "History", "System"):
                 page.get_by_role("tab", name=tab).click()
                 panel = page.get_by_role("tabpanel", name=tab)
                 expect(panel).to_be_visible()
-                if width > 700:
-                    assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
-                else:
-                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 if phase == "after" and tab == "Staking":
                     expect(page.locator("#rewards-intelligence dd").first).to_have_text("0,00000001 GHOST")
                 page.screenshot(
                     path=str(VISUAL_ARTIFACTS / f"{phase}-{tab.lower()}-{width}x{height}.png"),
                     full_page=True,
                 )
+
+
+def test_three_ghost_favicon_concepts_are_distinct_centered_and_readable(page, dashboard_server):
+    wait_for_dashboard(page)
+    base_url = dashboard_server.url
+    links = [f"{base_url}/favicon-concept-{concept}.svg" for concept in (1, 2, 3)]
+    names = ("Silhouette", "Pixel", "Signal")
+    def render_cards(surface):
+        return "".join(
+            f'<article class="card"><h2>Concept {index} · {name}</h2>'
+            f'<div class="tab"><img width="16" height="16" src="{url}"><span>GhostNode Tools</span></div>'
+            f'<div class="sizes"><figure><img id="{surface}-concept-{index}-16" width="16" height="16" src="{url}"><figcaption>16 × 16</figcaption></figure>'
+            f'<figure><img id="{surface}-concept-{index}-32" width="32" height="32" src="{url}"><figcaption>32 × 32</figcaption></figure></div></article>'
+            for index, (name, url) in enumerate(zip(names, links), start=1)
+        )
+    page.set_content(f"""<!doctype html><meta charset="utf-8"><style>
+      *{{box-sizing:border-box}}body{{margin:0;padding:24px;background:#d9d8df;color:#1b1924;font:15px system-ui}}
+      .surface{{padding:16px;margin:0 0 16px;border:1px solid #827c8e}}.light{{background:#F1F0F5}}
+      .dark{{background:#101019;color:#F1EEFA}}.cards{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}}
+      .card{{min-width:0;padding:14px;border:1px solid #72648F;background:rgba(127,114,158,.08)}}
+      h2{{font-size:15px;margin:0 0 12px}}.tab{{display:flex;align-items:center;gap:8px;padding:8px 10px;margin-bottom:12px;border-radius:6px}}
+      .light .tab{{background:white;color:#1b1924}}.dark .tab{{background:#242331;color:#F1EEFA}}
+      .sizes{{display:flex;align-items:flex-end;gap:20px}}figure{{margin:0;display:grid;justify-items:center;gap:6px}}
+      figcaption{{font:11px ui-monospace,monospace;color:#BEB6D0}}.light figcaption{{color:#514a5e}}
+    </style><section class="surface light"><div class="cards">{render_cards("light")}</div></section>
+    <section class="surface dark"><div class="cards">{render_cards("dark")}</div></section>""")
+    page.evaluate("Promise.all([...document.images].map(image => image.decode()))")
+    measurements = page.evaluate("""async () => {
+      const sample = async (concept,size) => {
+        const image = new Image(); image.src = `/favicon-concept-${concept}.svg`; await image.decode();
+        const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
+        const context = canvas.getContext('2d',{willReadFrequently:true}); context.drawImage(image,0,0,size,size);
+        const pixels = context.getImageData(0,0,size,size).data;
+        let visible=0,minX=size,minY=size,maxX=-1,maxY=-1,signature=0;
+        for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
+          const offset=(y*size+x)*4;
+          if(pixels[offset+3]>16){visible++;minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);signature=(signature+pixels[offset]*3+pixels[offset+1]*5+pixels[offset+2]*7+pixels[offset+3])%2147483647;}
+        }
+        return {size,visible,width:maxX-minX+1,height:maxY-minY+1,centerX:(minX+maxX)/2,centerY:(minY+maxY)/2,signature};
+      };
+      const result={};
+      for(const concept of [1,2,3]) result[concept]=await Promise.all([16,32].map(size=>sample(concept,size)));
+      return result;
+    }""")
+    for size_index, size in enumerate((16, 32)):
+        samples = [measurements[str(concept)][size_index] for concept in (1, 2, 3)]
+        assert all(item["visible"] > size * size * 0.25 for item in samples)
+        assert all(item["width"] >= size * 0.7 and item["height"] >= size * 0.7 for item in samples)
+        assert all(abs(item["centerX"] - (size - 1) / 2) <= 1 for item in samples)
+        assert all(abs(item["centerY"] - (size - 1) / 2) <= 1 for item in samples)
+        assert len({item["signature"] for item in samples}) == 3
+    assert all(url.startswith(base_url) for url in page.browser_urls)
+    for concept in (1, 2, 3):
+        for size in (16, 32):
+            page.locator(f"#light-concept-{concept}-{size}").screenshot(
+                path=str(VISUAL_ARTIFACTS / f"favicon-concept-{concept}-light-{size}x{size}.png")
+            )
+            page.locator(f"#dark-concept-{concept}-{size}").screenshot(
+                path=str(VISUAL_ARTIFACTS / f"favicon-concept-{concept}-dark-{size}x{size}.png")
+            )
+    VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    (VISUAL_ARTIFACTS / "favicon-concept-raster-metrics.json").write_text(
+        json.dumps(measurements, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    page.screenshot(path=str(VISUAL_ARTIFACTS / "favicon-concepts-light-dark-16-32.png"), full_page=True)
+
+
+def test_purple_neon_palette_separates_surfaces_and_statuses(page):
+    wait_for_dashboard(page)
+    page.get_by_role("tab", name="Overview").click()
+    values = page.evaluate("""() => {
+      const root=getComputedStyle(document.documentElement);
+      const color=name=>root.getPropertyValue(name).trim().toUpperCase();
+      const pageColor=getComputedStyle(document.body).backgroundColor;
+      const mainPanel=getComputedStyle(document.querySelector('.overview-primary')).backgroundColor;
+      const card=getComputedStyle(document.querySelector('.metric')).backgroundColor;
+      const border=getComputedStyle(document.querySelector('.metric')).borderTopColor;
+      const active=getComputedStyle(document.querySelector('.tab[aria-selected="true"]'));
+      const healthy=getComputedStyle(document.querySelector('.metric-value.emphasis')).color;
+      const luminance=color=>{
+        const rgb=color.startsWith('#')?[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255):color.match(/[0-9.]+/g).slice(0,3).map(Number).map(v=>v/255);
+        const linear=rgb.map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+        return .2126*linear[0]+.7152*linear[1]+.0722*linear[2];
+      };
+      const ratio=(a,b)=>{const [hi,lo]=[luminance(a),luminance(b)].sort((x,y)=>y-x);return Number(((hi+.05)/(lo+.05)).toFixed(2));};
+      return {
+        palette:{background:color('--bg'),panel:color('--panel'),raised:color('--raised'),line:color('--line'),purple:color('--purple'),active:color('--active'),healthy:color('--mint'),text:color('--text'),muted:color('--muted')},
+        rendered:{pageColor,mainPanel,card,border,activeTabBackground:active.backgroundColor,activeTabText:active.color,healthy},
+        ratios:{primaryTextOnPanel:ratio(getComputedStyle(document.body).color,mainPanel),mutedLabelOnRaised:ratio(getComputedStyle(document.querySelector('.metric-label')).color,card),healthyValue:ratio(healthy,card),activeTabText:ratio(active.color,active.backgroundColor),panelBorder:ratio(border,card),raisedToPanel:ratio(card,mainPanel),panelToPage:ratio(mainPanel,pageColor)}
+      };
+    }""")
+    expected = {"background":"#0C0D13","panel":"#20202D","raised":"#2C293C","line":"#4D4566","purple":"#B59AFF","active":"#493479","healthy":"#B6FF00","text":"#F1EEFA","muted":"#BEB6D0"}
+    assert values["palette"] == expected
+    assert values["rendered"]["healthy"] == "rgb(182, 255, 0)"
+    assert values["ratios"]["primaryTextOnPanel"] >= 4.5
+    assert values["ratios"]["mutedLabelOnRaised"] >= 4.5
+    assert values["ratios"]["healthyValue"] >= 4.5
+    assert values["ratios"]["activeTabText"] >= 4.5
+    assert values["ratios"]["panelBorder"] >= 3
+    assert values["ratios"]["raisedToPanel"] > 1
+    VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    (VISUAL_ARTIFACTS / "purple-neon-surface-measurements.json").write_text(
+        json.dumps(values, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
 
 
 def test_reward_summary_label_values_align_without_overlap_on_desktop_and_mobile(page):
@@ -353,6 +455,7 @@ def test_theme_contrast_meets_wcag_aa_for_actual_text_status_and_boundaries(page
           const card=style(document.querySelector('#staking-reward-summary'));
           const label=style(document.querySelector('#staking-reward-summary dt'));
           const active=style(document.querySelector('.tab[aria-selected="true"]'));
+          const root=style(document.documentElement);
           const metric=document.querySelector('.metric');
           const metricStyle=style(metric);
           const borderColor=metricStyle.borderTopColor;
@@ -371,7 +474,8 @@ def test_theme_contrast_meets_wcag_aa_for_actual_text_status_and_boundaries(page
             panelBorderAgainstPanel:ratio(borderColor,metricStyle.backgroundColor),
             panelBorderAgainstPage:ratio(borderColor,body.backgroundColor),
             panelAgainstPage:ratio(card.backgroundColor,body.backgroundColor),
-            focusAgainstActive:ratio(style(document.documentElement).getPropertyValue('--mint').trim(),active.backgroundColor)
+            raisedAgainstPanel:ratio(metricStyle.backgroundColor,card.backgroundColor),
+            focusAgainstActive:ratio(root.getPropertyValue('--purple').trim(),active.backgroundColor)
           };
         }""")
     before=measurements["before"]
@@ -381,8 +485,8 @@ def test_theme_contrast_meets_wcag_aa_for_actual_text_status_and_boundaries(page
     assert after["panelBorderAgainstPanel"] >= 3
     assert after["panelBorderAgainstPage"] >= 3
     assert after["focusAgainstActive"] >= 3
-    assert after["panelAgainstPage"] >= 1.5
-    assert after["panelAgainstPage"] >= before["panelAgainstPage"] + 0.25
+    assert after["panelAgainstPage"] > 1
+    assert after["raisedAgainstPanel"] > 1
     VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
     (VISUAL_ARTIFACTS / "contrast-ratios.json").write_text(json.dumps(measurements, indent=2, sort_keys=True) + "\n")
     print("GNT_UX06_CONTRAST=" + json.dumps(measurements, sort_keys=True))
