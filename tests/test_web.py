@@ -56,7 +56,9 @@ async def test_local_ghost_favicon_response_is_cacheable_svg():
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("image/svg+xml")
     assert response.headers["cache-control"] == "public, max-age=86400"
-    assert "<svg" in response.text and "#8bd5a2" in response.text
+    assert 'viewBox="0 0 32 32"' in response.text
+    assert 'stroke="#d5f3dc"' in response.text and response.text.count("<circle") == 2
+    assert len(response.content) < 700
 
 
 @pytest.mark.anyio

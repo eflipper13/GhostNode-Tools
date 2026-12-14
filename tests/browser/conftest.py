@@ -134,7 +134,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         state: BrowserState = self.server.browser_state
         parsed = urlsplit(self.path)
         if parsed.path == "/favicon.svg":
-            svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="#8bd5a2" d="M8 9a8 8 0 0 1 16 0v12a3 3 0 0 1-3 3h-1.5a3.5 3.5 0 0 1-7 0H11a3 3 0 0 1-3-3z"/><circle cx="13" cy="13" r="1.3" fill="#090e0b"/><circle cx="19" cy="13" r="1.3" fill="#090e0b"/></svg>'
+            svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="#8bd5a2" stroke="#d5f3dc" stroke-width=".8" stroke-linejoin="round" d="M16 3.5a9.5 9.5 0 0 0-9.5 9.5v9.2c0 .8.9 1.2 1.5.6l3.2-3.1 3.2 3.1c.4.4 1 .4 1.4 0l3.2-3.1 3.2 3.1c.6.6 1.5.2 1.5-.6V13A9.5 9.5 0 0 0 16 3.5Z"/><circle cx="12.5" cy="13.4" r="1.35" fill="#090e0b"/><circle cx="19.5" cy="13.4" r="1.35" fill="#090e0b"/><path d="M14 17.5h4" stroke="#090e0b" stroke-width="1.15" stroke-linecap="round"/></svg>'
             return self.send_body(200, "image/svg+xml", svg)
         if parsed.path == "/":
             template = TEMPLATE.read_text()
