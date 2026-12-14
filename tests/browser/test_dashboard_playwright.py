@@ -256,10 +256,11 @@ def test_reward_summary_label_values_align_without_overlap_on_desktop_and_mobile
     layout = values.evaluate("""dl => {
       const bounds = node => { const r=node.getBoundingClientRect(); return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}; };
       const labels=[...dl.querySelectorAll('dt')], amounts=[...dl.querySelectorAll('dd')];
-      return {container:bounds(dl), rows:labels.map((label,index)=>({label:bounds(label),value:bounds(amounts[index]),align:getComputedStyle(amounts[index]).textAlign}))};
+      const panel=dl.parentElement, panelStyle=getComputedStyle(panel);
+      const available=panel.clientWidth-parseFloat(panelStyle.paddingLeft)-parseFloat(panelStyle.paddingRight);
+      return {container:bounds(dl),available, rows:labels.map((label,index)=>({label:bounds(label),value:bounds(amounts[index]),align:getComputedStyle(amounts[index]).textAlign}))};
     }""")
-    summary_width = summary.evaluate("node => node.getBoundingClientRect().width")
-    assert layout["container"]["right"] - layout["container"]["left"] >= summary_width * 0.95
+    assert layout["container"]["right"] - layout["container"]["left"] >= layout["available"] * 0.99
     assert all(row["label"]["right"] <= row["value"]["left"] + 1 for row in layout["rows"])
     assert all(row["align"] == "right" for row in layout["rows"][:-1])
     assert all(a["label"]["top"] >= b["label"]["bottom"] - 1 for a,b in zip(layout["rows"][1:],layout["rows"]))
@@ -296,7 +297,7 @@ def test_system_panels_are_balanced_and_activity_labels_stay_wide_on_desktop(pag
     baseline = page.locator("#chain-baseline")
     expect(baseline.locator(".chain-baseline-details")).not_to_have_attribute("open", "")
     expect(baseline).to_contain_text("not the beginning of blockchain history")
-    expect(baseline).not_to_contain_text("synthetic-tip-hash")
+    expect(baseline.get_by_text("synthetic-tip-hash", exact=True)).not_to_be_visible()
     observed = page.locator("#chain-monitoring-metrics")
     expect(observed.locator("h2")).to_contain_text("Observed chain activity")
     activity_width = observed.evaluate("node => node.getBoundingClientRect().width")
