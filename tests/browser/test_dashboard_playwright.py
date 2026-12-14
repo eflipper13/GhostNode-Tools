@@ -187,8 +187,8 @@ def test_favicon_status_badge_association_and_desktop_tab_screenshots(page):
     old_versioned_asset = page.request.get(page.url.rstrip("/") + "/favicon-v2.svg")
     assert old_versioned_asset.status == 200
     assert old_versioned_asset.headers.get("cache-control") == "public, max-age=31536000, immutable"
-    assert 'transform="translate(0 1.25)"' in response.text
-    assert 'transform="translate(0 1.25)"' not in old_versioned_asset.text
+    assert 'transform="translate(0 1.25)"' in response.text()
+    assert 'transform="translate(0 1.25)"' not in old_versioned_asset.text()
     assert page.evaluate("parseFloat(getComputedStyle(document.body).fontSize)") >= 16
     old_asset = page.request.get(page.url.rstrip("/") + "/favicon.svg")
     assert old_asset.status == 200
