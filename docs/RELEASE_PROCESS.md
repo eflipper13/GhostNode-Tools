@@ -160,5 +160,7 @@ immutable stable tag and GitHub Release, attach the verified source archive and
 `SHA256SUMS`, then download and verify both assets independently. Never delete,
 move or replace historical releases, tags, or assets.
 
-GNT-UX-04 prepared and published `v0.3.4`; GNT-UX-05 prepares `v0.3.5` from
-the reviewed UX merge. Historical tags and releases remain unchanged.
+GNT-UX-04 prepared and published `v0.3.4`; GNT-UX-05 prepared `v0.3.5` from
+the reviewed UX merge. GNT-UX-06 prepares `v0.3.6` from its approved UX merge,
+with the Signal favicon and approved purple/neon-green dashboard palette.
+Historical tags and releases remain unchanged.
