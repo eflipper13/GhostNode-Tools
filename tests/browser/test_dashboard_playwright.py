@@ -153,7 +153,7 @@ def test_terminal_overview_remains_readable_and_mobile_history_scrolls_naturally
 
     page.get_by_role("tab", name="History").click()
     expect(page.locator("#history-indexing details.indexing-diagnostics")).not_to_have_attribute("open", "")
-    chart_widths = page.locator("#performance-history > section.full").evaluate("node => ({chart: node.getBoundingClientRect().width, panel: node.parentElement.clientWidth})")
+    chart_widths = page.locator("#performance-history > section.full").evaluate("node => ({chart: node.getBoundingClientRect().width, panel: node.parentElement.clientWidth - parseFloat(getComputedStyle(node.parentElement).paddingLeft) - parseFloat(getComputedStyle(node.parentElement).paddingRight)})")
     assert chart_widths["chart"] >= chart_widths["panel"] * 0.95
     indexing_rows = page.locator("#history-indexing-details dl").evaluate("""dl => {
       const bounds = node => { const rect = node.getBoundingClientRect(); return {left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom}; };
