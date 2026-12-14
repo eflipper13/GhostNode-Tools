@@ -4,6 +4,7 @@ import copy
 import json
 import os
 import re
+import subprocess
 import threading
 import time
 from collections import Counter
@@ -134,10 +135,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         state: BrowserState = self.server.browser_state
         parsed = urlsplit(self.path)
-        if parsed.path in ("/favicon-v2.svg", "/favicon-v3.svg", "/favicon.svg"):
+        if parsed.path in ("/favicon-v2.svg", "/favicon-v3.svg", "/favicon-v4.svg", "/favicon.svg"):
             old_svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M16 3.5c-5.8 0-10 4.3-10 10v12l4-3.2 3 3.2 3-3.2 3 3.2 3-3.2 4 3.2v-12c0-5.7-4.2-10-10-10Z" fill="#8bd5a2" stroke="#102319" stroke-width="1.6" stroke-linejoin="round"/><path d="M11.5 13.5h1.2m6.6 0h1.2" stroke="#102319" stroke-width="2.3" stroke-linecap="square"/><path d="M14.5 18h3" stroke="#102319" stroke-width="1.5" stroke-linecap="square"/></svg>'
-            svg = old_svg if parsed.path == "/favicon-v2.svg" else old_svg.replace('<path d="M16', '<g transform="translate(0 1.25)"><path d="M16').replace('</svg>', '</g></svg>')
-            body = svg.encode("utf-8")
+            if parsed.path in ("/favicon-v4.svg", "/favicon.svg"):
+                body = (ROOT / "ghostnode" / "static" / "favicon-v4.svg").read_bytes()
+            else:
+                svg = old_svg if parsed.path == "/favicon-v2.svg" else old_svg.replace('<path d="M16', '<g transform="translate(0 1.25)"><path d="M16').replace('</svg>', '</g></svg>')
+                body = svg.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "image/svg+xml")
             cache_control = "no-cache, must-revalidate" if parsed.path == "/favicon.svg" else "public, max-age=31536000, immutable"
@@ -146,8 +150,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if parsed.path == "/":
-            template = TEMPLATE.read_text()
+        if parsed.path in ("/", "/baseline/"):
+            if parsed.path == "/baseline/":
+                template = subprocess.check_output(
+                    ["git", "show", "v0.3.5:ghostnode/templates/dashboard.html"],
+                    cwd=ROOT,
+                    text=True,
+                )
+            else:
+                template = TEMPLATE.read_text()
             html = template.replace("{{ snapshot | tojson }}", json.dumps(state.snapshot))
             html = html.replace("{{ snapshot.status }}", str(state.snapshot["status"]))
             html = html.replace("{{ app_version }}", __version__)

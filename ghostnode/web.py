@@ -103,7 +103,7 @@ def create_app(config: Config | None = None, clock: Callable[[], datetime] | Non
                network_settings: NetworkSettings | None = None,
                dashboard_token: str | None = None):
     from fastapi import FastAPI, Request
-    from fastapi.responses import HTMLResponse, JSONResponse, Response
+    from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
     from fastapi.templating import Jinja2Templates
 
     active_config = config or Config()
@@ -142,9 +142,21 @@ def create_app(config: Config | None = None, clock: Callable[[], datetime] | Non
     async def favicon_v2():
         return favicon_response(favicon_svg_v2, "public, max-age=31536000, immutable")
 
+    @app.get("/favicon-v4.svg", include_in_schema=False)
+    async def favicon_v4():
+        return FileResponse(
+            BASE_DIR / "static" / "favicon-v4.svg",
+            media_type="image/svg+xml",
+            headers={"Cache-Control": "public, max-age=31536000, immutable"},
+        )
+
     @app.get("/favicon.svg", include_in_schema=False)
     async def favicon_legacy():
-        return favicon_response(favicon_svg_v3, "no-cache, must-revalidate")
+        return FileResponse(
+            BASE_DIR / "static" / "favicon-v4.svg",
+            media_type="image/svg+xml",
+            headers={"Cache-Control": "no-cache, must-revalidate"},
+        )
 
     def listener_host(request: Request) -> str:
         server = request.scope.get("server")

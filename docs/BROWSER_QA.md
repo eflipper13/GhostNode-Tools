@@ -74,13 +74,16 @@ normal-text contrast, consistent font stacks, displayed package version, wide
 System activity and collector details, truthful partial states for missing
 measurements, full-width chain-baseline context on mobile, and expanded
 diagnostics at the bottom of desktop and mobile panels. The favicon test
-rasterizes the locally served v3 icon at 16x16 and
-32x32 pixels, measures its optical vertical alignment, and captures a light
-and dark tab-scale preview. It verifies immutable caching on `/favicon-v3.svg`,
-preservation of the immutable v2 asset, and revalidation on the legacy
-`/favicon.svg` URL. Headless screenshots omit native browser chrome, so this
-preview and the browser's decoded favicon image are used to review the icon at
-tab scale.
+rasterizes both the v0.3.5 favicon and proposed v4 mark at 16x16 and 32x32,
+captures light/dark tab-scale side-by-side previews and individual raster
+files, and verifies the new immutable `/favicon-v4.svg` URL is requested.
+Visual acceptance runs compare all four tabs at 1920x1080, 1366x768 and mobile
+390x844 against the exact `v0.3.5` template using synthetic API fixtures.
+Contrast checks calculate WCAG ratios from rendered foreground/background
+colors for primary text, muted labels, tab text, OK/WARN/ERROR badges, panel
+borders and focus indicators; the measured values are saved in
+`contrast-ratios.json`. Headless screenshots omit native browser chrome, so
+the tab-scale preview and decoded favicon images are used to review the icon.
 
 To verify that the accessibility assertion catches an intentional regression,
 the CI job removes the tablist role from the test-served HTML and confirms that

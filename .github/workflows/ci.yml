@@ -12,6 +12,8 @@ jobs:
       PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT: '30000'
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch the stable visual baseline
+        run: git fetch --depth=1 origin refs/tags/v0.3.5:refs/tags/v0.3.5
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
