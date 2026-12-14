@@ -2,9 +2,15 @@
 
 ## Unreleased
 
+## 0.3.5
+
 - Show the running application version in the dashboard, improve favicon
   optical alignment, strengthen dashboard contrast and typography consistency,
   and move unavailable chain metrics into quiet advanced diagnostics.
+- Keep chain-baseline context readable at full width on mobile and preserve the
+  compact desktop layout.
+- Align stable package, CLI, README, installation guidance and changelog version
+  metadata for v0.3.5.
 
 ## 0.3.4
 
