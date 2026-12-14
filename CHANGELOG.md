@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Show the running application version in the dashboard, improve favicon
+  optical alignment, strengthen dashboard contrast and typography consistency,
+  and move unavailable chain metrics into quiet advanced diagnostics.
+
 ## 0.3.4
 
 - Repair Reward Summary alignment and make wallet reward values readable on

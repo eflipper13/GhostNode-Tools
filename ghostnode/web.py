@@ -10,6 +10,7 @@ from ghostnode.collectors.system import collect_system
 from ghostnode.collectors.wallet import collect_wallet
 from ghostnode.collectors.staking import collect_staking
 from ghostnode.config import Config
+from ghostnode import __version__
 from ghostnode.models.results import Result, Status
 from ghostnode.intelligence.views import blocks as intelligence_blocks
 from ghostnode.intelligence.views import collector as intelligence_collector
@@ -117,22 +118,33 @@ def create_app(config: Config | None = None, clock: Callable[[], datetime] | Non
     templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
     app = FastAPI(title="GhostNode Tools", docs_url=None, redoc_url=None)
 
-    favicon_svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+    favicon_svg_v2 = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
                    '<path d="M16 3.5c-5.8 0-10 4.3-10 10v12l4-3.2 3 3.2 3-3.2 3 3.2 3-3.2 4 3.2v-12c0-5.7-4.2-10-10-10Z" '
                    'fill="#8bd5a2" stroke="#102319" stroke-width="1.6" stroke-linejoin="round"/>'
                    '<path d="M11.5 13.5h1.2m6.6 0h1.2" stroke="#102319" stroke-width="2.3" stroke-linecap="square"/>'
                    '<path d="M14.5 18h3" stroke="#102319" stroke-width="1.5" stroke-linecap="square"/></svg>')
+    favicon_svg_v3 = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+                   '<g transform="translate(0 1.25)">'
+                   '<path d="M16 3.5c-5.8 0-10 4.3-10 10v12l4-3.2 3 3.2 3-3.2 3 3.2 3-3.2 4 3.2v-12c0-5.7-4.2-10-10-10Z" '
+                   'fill="#8bd5a2" stroke="#102319" stroke-width="1.6" stroke-linejoin="round"/>'
+                   '<path d="M11.5 13.5h1.2m6.6 0h1.2" stroke="#102319" stroke-width="2.3" stroke-linecap="square"/>'
+                   '<path d="M14.5 18h3" stroke="#102319" stroke-width="1.5" stroke-linecap="square"/>'
+                   '</g></svg>')
 
-    def favicon_response(cache_control: str) -> Response:
-        return Response(favicon_svg, media_type="image/svg+xml", headers={"Cache-Control": cache_control})
+    def favicon_response(svg: str, cache_control: str) -> Response:
+        return Response(svg, media_type="image/svg+xml", headers={"Cache-Control": cache_control})
+
+    @app.get("/favicon-v3.svg", include_in_schema=False)
+    async def favicon_v3():
+        return favicon_response(favicon_svg_v3, "public, max-age=31536000, immutable")
 
     @app.get("/favicon-v2.svg", include_in_schema=False)
     async def favicon_v2():
-        return favicon_response("public, max-age=31536000, immutable")
+        return favicon_response(favicon_svg_v2, "public, max-age=31536000, immutable")
 
     @app.get("/favicon.svg", include_in_schema=False)
     async def favicon_legacy():
-        return favicon_response("no-cache, must-revalidate")
+        return favicon_response(favicon_svg_v3, "no-cache, must-revalidate")
 
     def listener_host(request: Request) -> str:
         server = request.scope.get("server")
@@ -166,7 +178,7 @@ def create_app(config: Config | None = None, clock: Callable[[], datetime] | Non
         return templates.TemplateResponse(
             request=request,
             name="dashboard.html",
-            context={"snapshot": snapshot},
+            context={"snapshot": snapshot, "app_version": __version__},
         )
 
     @app.get("/api/status")
