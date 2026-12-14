@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Redesigned the dashboard around a compact dark monitoring interface, with
+  staking status, estimate, active weight, verified income, and service health
+  prioritized in Overview; detailed diagnostics remain available in other tabs.
+- Added ARM64 Playwright viewport checks and retained desktop/mobile dashboard
+  screenshots and asset/request measurements as CI artifacts.
 - Documented the stable-versus-development version policy and added validation
   for package metadata, dependency locks, and deterministic source archives.
 - Recorded the historical `v0.3.2` tag/package metadata mismatch and the

@@ -1,7 +1,11 @@
 from __future__ import annotations
 
-import time
+import gzip
+import json
 import os
+import re
+import time
+from pathlib import Path
 
 import pytest
 
@@ -11,6 +15,10 @@ if os.environ.get("GNT_QA_SKIP_BROWSER") == "1":
 pytest.importorskip("playwright", reason="Install the isolated QA dependencies from requirements-browser.txt")
 
 from playwright.sync_api import expect
+
+
+TEMPLATE = Path(__file__).resolve().parents[2] / "ghostnode" / "templates" / "dashboard.html"
+VISUAL_ARTIFACTS = Path("test-results") / "visual-evidence"
 
 
 def wait_for_dashboard(page):
@@ -40,9 +48,11 @@ def test_desktop_and_mobile_layout_scroll_in_the_expected_regions(page):
 
     page.get_by_role("tab", name="History").click()
     expect(page.get_by_role("tabpanel", name="History")).to_be_visible()
+    history_panel = page.get_by_role("tabpanel", name="History")
     table = page.locator("#chain-history .intelligence-table")
     expect(table).to_be_visible()
-    assert table.evaluate("element => element.scrollHeight > element.clientHeight")
+    assert history_panel.evaluate("element => element.scrollHeight > element.clientHeight")
+    assert not table.evaluate("element => element.scrollHeight > element.clientHeight")
 
     page.set_viewport_size({"width": 390, "height": 640})
     mobile = page.evaluate("""() => ({
@@ -56,6 +66,95 @@ def test_desktop_and_mobile_layout_scroll_in_the_expected_regions(page):
     assert mobile["documentHeight"] > mobile["viewportHeight"]
     assert mobile["documentWidth"] <= mobile["viewportWidth"]
     assert page.get_by_role("tablist").is_visible()
+
+
+@pytest.mark.parametrize("width,height", ((1920, 1080), (1600, 900), (1366, 768)))
+def test_terminal_overview_fits_desktop_viewport_and_captures_screenshot(page, dashboard_server, width, height):
+    wait_for_dashboard(page)
+    page.set_viewport_size({"width": width, "height": height})
+    page.get_by_role("tab", name="Overview").click()
+    metrics = page.locator("#user-overview .metric")
+    expect(metrics).to_have_count(4)
+    expect(metrics.nth(0).locator(".metric-value")).to_have_text("Active")
+    expect(metrics.nth(1).locator(".metric-value")).to_contain_text("days")
+    expect(metrics.nth(2).locator(".metric-value")).to_have_text("2 GHOST")
+    expect(metrics.nth(3).locator(".metric-value")).to_have_text("0,00000001 GHOST")
+    expect(page.locator("#panel-overview")).not_to_contain_text("N/A")
+    for label in ("Ghost Core", "Sync", "Collector", "Database"):
+        expect(page.locator("#user-status")).to_contain_text(label)
+    expect(page.locator("#global-alerts")).to_contain_text("Synthetic warning")
+    measurements = page.evaluate("""() => ({
+      bodyHeight: document.body.scrollHeight,
+      documentHeight: document.documentElement.scrollHeight,
+      viewportHeight: innerHeight,
+      panelHeight: document.querySelector('#panel-overview').clientHeight,
+      panelContentHeight: document.querySelector('#panel-overview').scrollHeight,
+      horizontalOverflow: document.documentElement.scrollWidth > innerWidth,
+      metricsInsideViewport: [...document.querySelectorAll('#user-overview .metric')].every(node => {
+        const rect = node.getBoundingClientRect();
+        return rect.top >= 0 && rect.bottom <= innerHeight;
+      }),
+      primaryFontSize: parseFloat(getComputedStyle(document.querySelector('.metric-value')).fontSize)
+    })""")
+    assert measurements["bodyHeight"] <= height
+    assert measurements["documentHeight"] <= height
+    assert measurements["panelContentHeight"] <= measurements["panelHeight"]
+    assert measurements["horizontalOverflow"] is False
+    assert measurements["metricsInsideViewport"] is True
+    assert measurements["primaryFontSize"] >= 16
+    VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    page.screenshot(path=str(VISUAL_ARTIFACTS / f"overview-{width}x{height}.png"), full_page=True)
+
+    if (width, height) == (1366, 768):
+        template = TEMPLATE.read_text(encoding="utf-8")
+        rendered = template.replace("{{ snapshot | tojson }}", json.dumps(dashboard_server.state.snapshot))
+        rendered = rendered.replace("{{ snapshot.status }}", str(dashboard_server.state.snapshot["status"]))
+        css = re.search(r"<style>(.*?)</style>", rendered, re.S).group(1).encode()
+        js = re.search(r"<script>(.*?)</script>", rendered, re.S).group(1).encode()
+        with dashboard_server.state.lock:
+            request_counts = dict(dashboard_server.state.counts)
+        assert request_counts == {"status": 1, "overview": 1, "performance": 1, "rewards": 1, "blocks": 1, "collector": 1, "history": 1}
+        assert all(url.startswith(dashboard_server.url) for url in page.browser_urls)
+        report = {
+            "baseline": {"html_bytes": 46062, "inline_css_bytes": 6528, "inline_js_bytes": 36584, "gzip_html_bytes": 12716, "initial_api_requests": 7},
+            "current": {
+                "html_bytes": len(rendered.encode()),
+                "inline_css_bytes": len(css),
+                "inline_js_bytes": len(js),
+                "gzip_html_bytes": len(gzip.compress(rendered.encode(), mtime=0)),
+                "initial_api_requests": sum(request_counts.values()),
+                "request_counts": request_counts,
+                "external_requests": 0,
+            },
+            "viewport": {"width": width, "height": height, **measurements},
+        }
+        (VISUAL_ARTIFACTS / "metrics.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        print("GNT_UX_VISUAL_METRICS=" + json.dumps(report, sort_keys=True))
+
+
+def test_terminal_overview_remains_readable_and_mobile_history_scrolls_naturally(page):
+    wait_for_dashboard(page)
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.get_by_role("tab", name="Overview").click()
+    expect(page.locator("#user-overview .metric")).to_have_count(4)
+    mobile = page.evaluate("""() => ({
+      viewportWidth: innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      bodyOverflowY: getComputedStyle(document.body).overflowY,
+      metricFontSize: parseFloat(getComputedStyle(document.querySelector('.metric-value')).fontSize),
+      navigationVisible: !!document.querySelector('[role=tablist]').getClientRects().length
+    })""")
+    assert mobile["documentWidth"] <= mobile["viewportWidth"]
+    assert mobile["bodyOverflowY"] == "auto"
+    assert mobile["metricFontSize"] >= 16
+    assert mobile["navigationVisible"] is True
+    VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    page.screenshot(path=str(VISUAL_ARTIFACTS / "overview-mobile-390x844.png"), full_page=True)
+
+    page.get_by_role("tab", name="History").click()
+    page.screenshot(path=str(VISUAL_ARTIFACTS / "history-mobile-390x844.png"), full_page=True)
+    assert page.evaluate("document.documentElement.scrollHeight > innerHeight")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
 def test_tabs_and_keyboard_navigation(page):
@@ -92,6 +191,34 @@ def test_global_alerts_incomplete_rewards_and_atomic_precision_survive_tab_switc
         page.get_by_role("tab", name=tab).click()
         expect(page.locator("#global-alerts")).to_be_visible()
         expect(page.locator("#global-alerts")).to_contain_text("Synthetic warning")
+    page.get_by_role("tab", name="Staking").click()
+    expect(page.locator("#rewards-intelligence")).to_contain_text("0,00000001 GHOST")
+
+
+def test_staking_and_financial_unavailable_states_never_look_verified(page, dashboard_server):
+    wait_for_dashboard(page)
+    staking = dashboard_server.state.snapshot["data"]["staking"]["data"]
+    staking.update({"enabled": False, "staking": False, "cause": "disabled", "cause_description": "Staking is disabled"})
+    page.get_by_role("button", name="Refresh").click()
+    disabled = page.locator("#user-overview .metric").nth(0)
+    expect(disabled.locator(".metric-value")).to_have_text("Disabled")
+    expect(disabled).to_have_attribute("data-state", "WARN")
+
+    staking.update({"enabled": True, "staking": False, "cause": "locked", "cause_description": "Wallet is locked"})
+    page.get_by_role("button", name="Refresh").click()
+    locked = page.locator("#user-overview .metric").nth(0)
+    expect(locked.locator(".metric-value")).to_have_text("Locked")
+    expect(locked).to_have_attribute("data-state", "WARN")
+
+    staking.update({"enabled": None, "staking": None, "cause": None, "cause_description": None})
+    dashboard_server.state.responses["overview"]["data"]["rewards"]["confirmed"] = None
+    page.get_by_role("button", name="Refresh").click()
+    unknown_staking = page.locator("#user-overview .metric").nth(0)
+    unknown_income = page.locator("#user-overview .metric").nth(3)
+    expect(unknown_staking.locator(".metric-value")).to_have_text("Unknown")
+    expect(unknown_staking).to_have_attribute("data-state", "UNKNOWN")
+    expect(unknown_income.locator(".metric-value")).to_have_text("Unavailable")
+    expect(unknown_income).to_have_attribute("data-state", "UNKNOWN")
 
 
 def test_atomic_currency_formatting_handles_zero_large_and_negative_values_exactly(page, dashboard_server):

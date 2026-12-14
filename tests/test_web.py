@@ -44,7 +44,7 @@ async def test_api_and_html_rendering(monkeypatch):
     assert "Staking Intelligence" in page.text
     assert "Alerts" in page.text
     assert "Dashboard" in page.text
-    assert "First-run readiness" in page.text
+    assert "Setup and readiness" in page.text
 
 
 @pytest.mark.anyio
@@ -154,10 +154,12 @@ def test_dashboard_keeps_critical_alerts_outside_tabs_and_preserves_mobile_scrol
     assert "snapshot.alerts" in script
     assert "function endpointWarnings()" in script
     assert "Some reward records are incomplete or unverified" in script
-    assert ".tab-panel { width:100%; min-height:0; overflow-y:auto" in template
-    assert "@media (max-width:700px)" in template
-    assert "body { overflow-y:auto; } main" in template
-    assert ".table-wrap { overflow-x:auto; max-width:100%; }" in template
+    assert ".tab-panel{width:100%;min-height:0;overflow-y:auto" in template
+    assert "@media(max-width:700px)" in template
+    assert "body{overflow-y:auto}main" in template
+    assert ".table-wrap{overflow-x:auto;max-width:100%}" in template
+    assert ".intelligence-table{margin-top:8px}" in template
+    assert "max-height:340px" not in template
     assert '<nav aria-label="Dashboard sections">' not in markup
 
 
@@ -244,8 +246,14 @@ def test_dashboard_keeps_partial_rewards_alerts_atomic_format_and_primary_locati
     assert "const atomicGhost =" in template
     formatter = template[template.index("const atomicGhost ="):template.index("const localDate =")]
     assert "Number(value)" not in formatter and "padStart(9,'0')" in formatter
-    assert "['Ghost Core'" in script and "['Blockchain'" in script and "['Staking readiness'" in script
+    assert "metric('Staking',stakeLabel" in script
+    assert "metric('Expected reward time',expectedValue" in script
+    assert "metric('Active staking weight',weightValue" in script
+    assert "metric('Confirmed income',rewardValue" in script
+    assert "healthItem('Ghost Core'" in script and "healthItem('Sync'" in script
+    assert "healthItem('Collector'" in script and "healthItem('Database'" in script
     assert "Total wallet balance" in script and "Active staking weight" in script
+    assert "Wallet and setup diagnostics" in script
     assert "Staking probabilities" in script
 
 

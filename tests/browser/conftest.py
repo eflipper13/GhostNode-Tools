@@ -81,7 +81,7 @@ def synthetic_responses():
         "active_label": "ACTIVE", "tx_count_display": 3, "coinstake_txid": f"synthetic-coinstake-{index}"} for index in range(45)]
     return {
         "overview": {"status": "OK", "data": {"staking": {"wallet_weight": 200000000},
-            "rewards": {"confirmed": "0,00000001 GHOST", "pending": "N/A", "orphaned": "N/A", "spent": "N/A", "unverified": "1"},
+            "rewards": {"confirmed": 1, "pending": 0, "orphaned": 0, "spent": 0, "unverified": 1},
             "chain_state": {"tip_height": 1200, "tip_hash": "synthetic-tip-hash"}, "last_snapshot": "2026-12-12T11:59:00+00:00"}},
         "performance": {"status": "OK", "data": [{"captured_at": "2026-12-12T11:00:00+00:00"}], "series": {
             "network_weight": [{"value": 9000000000}], "difficulty": [{"value": 1.25}], "expected_time": [{"value": 3600}],
