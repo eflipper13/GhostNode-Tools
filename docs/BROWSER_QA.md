@@ -72,8 +72,9 @@ horizontal overflow, and primary text remains at least 16 CSS pixels.
 Visual regression coverage also checks Reward Summary label/value alignment,
 normal-text contrast, consistent font stacks, displayed package version, wide
 System activity and collector details, truthful partial states for missing
-measurements, and expanded diagnostics at the bottom of desktop and mobile
-panels. The favicon test rasterizes the locally served v3 icon at 16x16 and
+measurements, full-width chain-baseline context on mobile, and expanded
+diagnostics at the bottom of desktop and mobile panels. The favicon test
+rasterizes the locally served v3 icon at 16x16 and
 32x32 pixels, measures its optical vertical alignment, and captures a light
 and dark tab-scale preview. It verifies immutable caching on `/favicon-v3.svg`,
 preservation of the immutable v2 asset, and revalidation on the legacy

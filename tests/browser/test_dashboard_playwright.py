@@ -345,6 +345,18 @@ def test_system_panels_are_balanced_and_activity_labels_stay_wide_on_desktop(pag
     page.screenshot(path=str(VISUAL_ARTIFACTS / "system-advanced-panels-1366x768.png"), full_page=True)
 
 
+def test_chain_baseline_note_uses_full_mobile_width(page):
+    wait_for_dashboard(page)
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.get_by_role("tab", name="System").click()
+    note = page.locator("#chain-baseline .chain-baseline-note")
+    widths = note.evaluate("node => ({note:node.getBoundingClientRect().width, panel:node.parentElement.getBoundingClientRect().width})")
+    assert widths["note"] >= widths["panel"] * 0.85
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    VISUAL_ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    page.screenshot(path=str(VISUAL_ARTIFACTS / "system-baseline-mobile-390x844.png"), full_page=True)
+
+
 def test_unavailable_chain_activity_metrics_are_not_presented_as_ok(page, dashboard_server):
     wait_for_dashboard(page)
     chain = dashboard_server.state.responses["blocks"]
