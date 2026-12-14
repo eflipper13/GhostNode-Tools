@@ -59,11 +59,11 @@ jobs:
       - run: git diff --check
       - name: reject local data artifacts
         run: python scripts/check_tracked_artifacts.py
-      - name: Upload Playwright failure screenshots and traces
+      - name: Upload Playwright visual and failure evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-browser-failure-artifacts
+          name: dashboard-playwright-visual-evidence
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7

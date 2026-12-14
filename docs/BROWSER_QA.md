@@ -45,12 +45,13 @@ runs in its own pytest process so Playwright's synchronous event loop cannot
 interfere with the existing AnyIO test runners. The job has a 20-minute limit
 and a 30-second browser download connection timeout. Failure screenshots and
 traces upload as a seven-day artifact named
-`playwright-browser-failure-artifacts`.
+`dashboard-playwright-visual-evidence`.
 
 ## Coverage
 
-The suite covers desktop viewport-contained scrolling, mobile page scrolling,
-internally scrolling history tables, accessible tab and tabpanel semantics,
+The suite covers desktop viewport-contained scrolling at 1920x1080, 1600x900
+and 1366x768, natural mobile page scrolling, bounded tab-panel history scrolling,
+accessible tab and tabpanel semantics,
 arrow/Home/End keyboard interaction, visible focus, and alert visibility across
 tabs. Synthetic rewards exercise incomplete/unverified warnings and exact
 one-atomic-unit formatting. API cases cover each endpoint failing separately,
@@ -58,6 +59,15 @@ slow responses, `LOADING`, `STALE`, `UNAVAILABLE`, `EMPTY`, `PARTIAL`, recovery,
 and request serialization. Manual refresh and range-filter request counts are
 asserted. JavaScript console/page errors fail the test and produce a screenshot
 and Playwright trace.
+
+Each successful browser run also writes inspectable screenshots for the three
+desktop Overview sizes, mobile Overview, and mobile History under
+`test-results/visual-evidence/`. It writes a `metrics.json` report with the
+synthetic rendered HTML, inline CSS/JavaScript sizes, request counts and
+viewport measurements. CI uploads these with failure screenshots and traces
+for seven days. The screenshot tests assert that all priority Overview metrics
+fit inside the desktop viewport, the body does not scroll, mobile has no
+horizontal overflow, and primary text remains at least 16 CSS pixels.
 
 To verify that the accessibility assertion catches an intentional regression,
 the CI job removes the tablist role from the test-served HTML and confirms that
