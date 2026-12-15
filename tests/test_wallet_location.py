@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from ghostnode.config import Config
 from ghostnode.wallet_location import detect_wallet_location
 
