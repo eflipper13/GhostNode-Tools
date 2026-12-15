@@ -5,7 +5,7 @@ running Debian 13 with Python 3.13. It is read-only with respect to Ghost Core
 and wallet state. It does not unlock wallets, send transactions, or change node
 configuration.
 
-The latest published stable release is `v0.3.6`. Production installs must use
+The latest published stable release is `v0.3.7`. Production installs must use
 a reviewed, CI-verified commit SHA; an unspecified branch tip is not a stable
 release identifier.
 

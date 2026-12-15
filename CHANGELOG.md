@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.3.7
+
+- Align stable package, CLI, README, installation guidance, and changelog
+  metadata for the final v0.3.7 maintenance and production-baseline release.
+- Include the six verified unused import cleanups from PR #60; make no feature,
+  financial-accounting, wallet-RPC, collector, dashboard, or database changes.
+- Record the verified release and production baseline for the next independent
+  audit without claiming unmeasured performance improvements.
+
 ## 0.3.6
 
 - Finalize the purple and neon-green dashboard identity with stronger panel and
