@@ -7,7 +7,7 @@ wallet or prevout proof is unavailable.
 from __future__ import annotations
 
 import re
-from dataclasses import asdict, dataclass, replace
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Any, Callable
 

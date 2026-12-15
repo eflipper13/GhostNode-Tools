@@ -6,7 +6,7 @@ import os
 import click
 
 from ghostnode.config import Config
-from ghostnode.intelligence.runner import CollectorRunner, LOG, install_signal_handlers
+from ghostnode.intelligence.runner import CollectorRunner, install_signal_handlers
 
 
 @click.command()
