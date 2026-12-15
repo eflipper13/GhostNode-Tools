@@ -163,4 +163,8 @@ move or replace historical releases, tags, or assets.
 GNT-UX-04 prepared and published `v0.3.4`; GNT-UX-05 prepared `v0.3.5` from
 the reviewed UX merge. GNT-UX-06 prepares `v0.3.6` from its approved UX merge,
 with the Signal favicon and approved purple/neon-green dashboard palette.
-Historical tags and releases remain unchanged.
+GNT-FINAL-01 prepares `v0.3.7` as a maintenance and baseline-alignment release
+including the six verified import cleanups from PR #60. Historical tags and
+releases remain unchanged. The issue closeout records generated artifact
+digests and post-deployment evidence that cannot be known before the final
+release commit is fixed.
