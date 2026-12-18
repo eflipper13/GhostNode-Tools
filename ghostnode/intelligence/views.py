@@ -157,16 +157,18 @@ def rewards(path: str | Path, status: str | None = None, limit: int = 100, offse
 
 
 def blocks(path: str | Path, active: bool | None = None, pos: bool | None = None,
-           wallet_produced: bool | None = None, limit: int = 100, offset: int = 0) -> dict[str, Any]:
-    if not isinstance(limit, int) or not 1 <= limit <= 500 or not isinstance(offset, int) or offset < 0:
+           wallet_produced: bool | None = None, limit: int = 100, offset: int = 0,
+           network: str = "main") -> dict[str, Any]:
+    if not isinstance(limit, int) or not 1 <= limit <= 500 or not isinstance(offset, int) or offset < 0 or not isinstance(network, str) or not network:
         return {"status": "ERROR", "data": [], "message": "Invalid block parameters"}
     if not Path(path).expanduser().exists():
         return _empty()
     try:
         with _db(path) as db:
-            clauses, params = [], []
+            clauses, params = ["network=?"], [network]
             if active is not None: clauses.append("is_active=?"); params.append(int(active))
-            if pos is not None: clauses.append("is_pos=?"); params.append(int(pos))
+            if pos is True: clauses.append("is_pos=1")
+            if pos is False: clauses.append("is_pos=0 AND EXISTS (SELECT 1 FROM block_validation_events e WHERE e.network=chain_blocks.network AND e.block_hash=chain_blocks.hash AND e.event_type='block_observed' AND e.validation_state='CLASSIFIED_POW')")
             if wallet_produced is True: clauses.append("EXISTS (SELECT 1 FROM staking_rewards r WHERE r.coinstake_txid=chain_blocks.coinstake_txid)")
             if wallet_produced is False: clauses.append("NOT EXISTS (SELECT 1 FROM staking_rewards r WHERE r.coinstake_txid=chain_blocks.coinstake_txid)")
             where = " WHERE " + " AND ".join(clauses) if clauses else ""
@@ -175,7 +177,7 @@ def blocks(path: str | Path, active: bool | None = None, pos: bool | None = None
                 """SELECT COUNT(*) AS active_blocks,
                           SUM(CASE WHEN tx_count IS NOT NULL THEN 1 ELSE 0 END) AS complete_blocks,
                           SUM(CASE WHEN tx_count IS NULL THEN 1 ELSE 0 END) AS incomplete_blocks
-                   FROM chain_blocks WHERE is_active=1"""
+                   FROM chain_blocks WHERE network=? AND is_active=1""", (network,)
             ).fetchone()
             active_blocks = int(completeness_row["active_blocks"] or 0)
             complete_blocks = int(completeness_row["complete_blocks"] or 0)
@@ -189,6 +191,10 @@ def blocks(path: str | Path, active: bool | None = None, pos: bool | None = None
             data = []
             for row in rows:
                 item = dict(row)
+                if item.get("is_pos") == 0:
+                    proof = db.connection.execute("SELECT 1 FROM block_validation_events WHERE network=? AND block_hash=? AND event_type='block_observed' AND validation_state='CLASSIFIED_POW'", (item["network"], item["hash"])).fetchone()
+                    if not proof:
+                        item["is_pos"] = None
                 item.update({"block_time_display": format_block_time(item.get("block_time")),
                              "active_label": active_label(item.get("is_active")),
                              "pos_label": pos_label(item.get("is_pos")),
@@ -196,8 +202,9 @@ def blocks(path: str | Path, active: bool | None = None, pos: bool | None = None
                              "hash_short": short_hash(item.get("hash")),
                              "coinstake_short": short_hash(item.get("coinstake_txid"))})
                 data.append(item)
-            return {"status": "OK", "data": data, "limit": limit, "offset": offset,
-                    "tx_completeness": tx_completeness}
+            counter = db.connection.execute("SELECT * FROM validation_counters WHERE network=?", (network,)).fetchone()
+            return {"status": "OK" if counter else "PARTIAL", "data": data, "limit": limit, "offset": offset,
+                    "network": network, "blocks": dict(counter) if counter else {}, "tx_completeness": tx_completeness}
     except (sqlite3.Error, OSError):
         return _error()
 

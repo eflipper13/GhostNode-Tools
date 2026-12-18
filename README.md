@@ -10,9 +10,9 @@ tested on Raspberry Pi ARM64 (aarch64) running Debian Linux.
 It is not an official Ghost Core component. It never sends transactions,
 unlocks wallets, or changes node configuration.
 
-Latest published stable release: `v0.3.9`
+Latest published stable release: `v0.3.10`
 
-GhostNode Tools v0.3.9 is the current stable release. See [the release process](docs/RELEASE_PROCESS.md) for version and artifact policy.
+GhostNode Tools v0.3.10 is the current stable release. See [the release process](docs/RELEASE_PROCESS.md) for version and artifact policy.
 
 ## Requirements
 

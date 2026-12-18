@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.3.10
+
+- Classify observed blocks with the deployed Ghost Core 0.23.1.0 transaction rules. Preserve UNKNOWN when RPC evidence is incomplete.
+- Require canonical chain evidence before historical reward orphaning and preserve status history.
+- Populate chain activity counters after collector scans and expose them in the blocks API.
+- Keep legacy zero PoS flags unclassified until a separate historical correction is authorized.
+
 ## 0.3.9
 
 - Include the dashboard template and local static assets in installed wheels,

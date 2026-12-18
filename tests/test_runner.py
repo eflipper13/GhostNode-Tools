@@ -330,7 +330,7 @@ def test_reorg_fault_during_reward_rolls_back_everything(tmp_path, monkeypatch):
 
     db_path, base = _reorg_fixture(tmp_path / "reward-fault")
     block = {"hash": "b2", "height": 2, "previousblockhash": "a1",
-             "tx": [{"txid": "stake-tx", "is_coinstake": True}]}
+             "tx": [{"txid": "stake-tx", "is_coinstake": True, "version": 672, "vin": [{"txid": "prev", "vout": 0}], "vout": [{"type": "data"}, {"type": "standard"}]}]}
     plan = BlockScanPlan(base.network, 2, base.expected_state, (block,),
                          (({"hash": "b2", "height": 2, "coinstake": "stake-tx"},
                            [{"txid": "stake-tx", "blockhash": "b2", "category": "stake",

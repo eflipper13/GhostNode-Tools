@@ -230,8 +230,8 @@ def create_app(config: Config | None = None, clock: Callable[[], datetime] | Non
         return intelligence_rewards(_intelligence_path(), status, limit, offset, since, until)
 
     @app.get("/api/intelligence/blocks")
-    async def api_intelligence_blocks(active: bool | None = None, pos: bool | None = None, wallet_produced: bool | None = None, limit: int = 100, offset: int = 0):
-        return intelligence_blocks(_intelligence_path(), active, pos, wallet_produced, limit, offset)
+    async def api_intelligence_blocks(active: bool | None = None, pos: bool | None = None, wallet_produced: bool | None = None, limit: int = 100, offset: int = 0, network: str = "main"):
+        return intelligence_blocks(_intelligence_path(), active, pos, wallet_produced, limit, offset, network)
 
     @app.get("/api/intelligence/collector")
     async def api_intelligence_collector():
