@@ -118,6 +118,7 @@ class CollectorRunner:
     def _finish_run(self, run_id: int, status: str, result: dict[str, Any] | None = None,
                     error: Exception | None = None) -> None:
         metrics = result.get("blocks", result) if result else {}
+        metrics = metrics if isinstance(metrics, dict) else {}
         with CollectorLock(self.lock_path, blocking=True):
             with IntelligenceDB(self.db_path) as db:
                 db.finish_collector_run(

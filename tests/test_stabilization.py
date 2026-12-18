@@ -192,3 +192,21 @@ def test_worker_records_degraded_outcome_and_diagnostic(tmp_path):
         assert row['status'] == 'PARTIAL'
         assert row['error_code'] == 'COLLECTION_DEGRADED'
         assert 'UNKNOWN' in row['error_message']
+
+
+@pytest.mark.parametrize("value", [None, {}, []])
+def test_missing_snapshot_responses_are_not_healthy(value):
+    from ghostnode.intelligence.collectors import prepare_snapshot
+    assert prepare_snapshot(lambda method, args: (value, None))["rpc_status"] == "UNKNOWN"
+
+
+def test_once_missing_result_is_partial(tmp_path):
+    from ghostnode.intelligence.runner import CollectorRunner
+    runner = CollectorRunner(Config(), tmp_path/"fixture.sqlite3")
+    runner.preflight = lambda: (True, None)
+    runner.run_snapshot = lambda: {"rpc_status":"OK"}
+    runner.run_blocks = lambda: None
+    runner.run_history_recovery = lambda: {"status":"COMPLETE"}
+    assert runner.once() == 1
+    with IntelligenceDB(runner.db_path) as db:
+        assert db.connection.execute("SELECT status FROM collector_runs").fetchone()[0] == "PARTIAL"

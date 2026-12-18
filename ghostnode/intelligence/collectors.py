@@ -87,6 +87,14 @@ def collect_snapshot(db: IntelligenceDB, rpc: RPC, wallet_name: str = "ghostmain
             return _collect_snapshot(db, rpc, wallet_name)
 
 
+def _snapshot_rpc_status(chain, stake, balances, errors) -> str:
+    if any(errors) or not all(isinstance(value, dict) and value for value in (chain, stake, balances)):
+        return "UNKNOWN"
+    if not chain.get("chain") or not isinstance(stake.get("enabled"), bool) or not isinstance(stake.get("staking"), bool):
+        return "UNKNOWN"
+    return "OK"
+
+
 def _collect_snapshot(db: IntelligenceDB, rpc: RPC, wallet_name: str) -> dict[str, Any]:
     started = time.monotonic()
     chain, chain_error = rpc("getblockchaininfo", None)
@@ -105,7 +113,7 @@ def _collect_snapshot(db: IntelligenceDB, rpc: RPC, wallet_name: str) -> dict[st
         "min_stakeable_depth": _number(stake.get("minstakeabledepth")) if isinstance(stake, dict) else None,
         "balances": balances if isinstance(balances, dict) else None,
         "rpc_latency_ms": None,
-        "rpc_status": "OK" if not any((chain_error, stake_error, balances_error)) else "UNKNOWN",
+        "rpc_status": _snapshot_rpc_status(chain, stake, balances, (chain_error, stake_error, balances_error)),
         "execution_ms": round((time.monotonic() - started) * 1000, 2),
     }
     db.save_snapshot(data)
@@ -131,7 +139,7 @@ def prepare_snapshot(rpc: RPC, wallet_name: str = "ghostmain") -> dict[str, Any]
         "min_stakeable_depth": _number(stake.get("minstakeabledepth")) if isinstance(stake, dict) else None,
         "balances": balances if isinstance(balances, dict) else None,
         "rpc_latency_ms": None,
-        "rpc_status": "OK" if not any((chain_error, stake_error, balances_error)) else "UNKNOWN",
+        "rpc_status": _snapshot_rpc_status(chain, stake, balances, (chain_error, stake_error, balances_error)),
         "execution_ms": round((time.monotonic() - started) * 1000, 2),
     }
 
