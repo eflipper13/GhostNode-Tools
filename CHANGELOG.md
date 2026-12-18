@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.3.9
+
+- Include the dashboard template and local static assets in installed wheels,
+  so a wheel installation serves the dashboard outside the source checkout.
+- Use supported MIT SPDX license metadata and include the unchanged LICENSE
+  in source and wheel artifacts.
+- Validate console-script shebangs and create production virtual environments
+  directly at their final path to keep entry points executable.
+
 ## 0.3.8
 
 - Bound dashboard snapshot collection across both listener event loops, with
