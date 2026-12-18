@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.8
+
 - Bound dashboard snapshot collection across both listener event loops, with
   short-lived caching and explicit unavailable/stale states during RPC outages.
 - Report the full validated listener configuration while preserving the primary
