@@ -150,6 +150,7 @@ class CollectorRunner:
                         raise StalePlan("tip hash revalidation failed")
                 result = apply_block_plan(db, plan, wallet_name=self.wallet_name,
                                           validated_tip_hash=validated_tip_hash)
+                db.rebuild_validation_counters(plan.network)
         LOG.info("block scan completed: status=%s processed=%s height=%s",
                  result.get("status"), result.get("processed", 0), result.get("height"))
         return result

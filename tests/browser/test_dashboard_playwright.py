@@ -792,3 +792,21 @@ def test_manual_refresh_uses_the_same_bounded_cycle(page, dashboard_server):
     with dashboard_server.state.lock:
         assert dashboard_server.state.counts == {name: 2 for name in ("status", *dashboard_server.state.responses.keys())}
         assert all(dashboard_server.state.max_active[name] == 1 for name in dashboard_server.state.max_active)
+
+
+def test_chain_counts_render_from_real_backend_on_synthetic_database(page, dashboard_server, tmp_path):
+    from ghostnode.intelligence.db import IntelligenceDB
+    from ghostnode.intelligence.views import blocks
+
+    path = tmp_path / "browser-chain.sqlite3"
+    with IntelligenceDB(path) as db:
+        db.save_block({"hash": "b1", "height": 1, "tx": [{"txid": "p"}]}, "main", True, "p")
+        db.rebuild_validation_counters("main")
+    real_response = blocks(path)
+    assert real_response["blocks"]["observed_blocks"] == 1
+    dashboard_server.state.responses["blocks"] = real_response
+    page.reload()
+    wait_for_dashboard(page)
+    page.get_by_role("tab", name="Overview").click()
+    expect(page.locator("#chain-monitoring-metrics")).to_contain_text("Observed")
+    expect(page.locator("#chain-monitoring-metrics")).to_contain_text("1")

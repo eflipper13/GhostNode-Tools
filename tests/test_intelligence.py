@@ -367,7 +367,7 @@ def test_scanner_integrates_wallet_reward_without_txindex(tmp_path):
         if method == "getblockhash":
             return ("b1", None)
         if method == "getblock":
-            return ({"hash": "b1", "height": 1, "previousblockhash": "b0", "tx": [{"txid": "tx1", "is_coinstake": True}]}, None)
+            return ({"hash": "b1", "height": 1, "previousblockhash": "b0", "tx": [{"txid": "tx1", "is_coinstake": True, "version": 672, "vin": [{"txid": "prev", "vout": 0}], "vout": [{"type": "data"}, {"type": "standard"}]}]}, None)
         if method == "getblockreward":
             return (None, "Requires -txindex enabled")
         if method == "listtransactions":
@@ -378,7 +378,7 @@ def test_scanner_integrates_wallet_reward_without_txindex(tmp_path):
     db.save_block({"hash": "b0", "height": 0, "previousblockhash": None, "tx": []}, "main", False, None)
     result = scan_catch_up(db, rpc, maturity_depth=100)
     assert result["status"] == "OK"
-    assert db.connection.execute("SELECT status FROM staking_rewards").fetchone()[0] == "IMMATURE"
+    assert db.connection.execute("SELECT status FROM staking_rewards").fetchone()[0] == "UNVERIFIED"
     assert "getblockreward" not in calls
     assert db.connection.execute("SELECT data_completeness FROM staking_rewards").fetchone()[0] == "PARTIAL"
     assert db.connection.execute("SELECT source_rpc FROM staking_rewards").fetchone()[0] == \
@@ -463,7 +463,7 @@ def test_listtransactions_is_paged_and_deduplicated(tmp_path):
         if method == "getblockchaininfo": return ({"blocks": 1}, None)
         if method == "getblockhash": return ("b1", None)
         if method == "getblock": return ({"hash": "b1", "height": 1, "previousblockhash": "b0",
-                                           "tx": [{"txid": "stake-tx", "is_coinstake": True}]}, None)
+                                           "tx": [{"txid": "stake-tx", "is_coinstake": True, "version": 672, "vin": [{"txid": "prev", "vout": 0}], "vout": [{"type": "data"}, {"type": "standard"}]}]}, None)
         if method == "getblockreward": return (None, "txindex disabled")
         if method == "listtransactions":
             return (page if args[2] == 0 else page[:1], None)
@@ -483,7 +483,7 @@ def test_transaction_history_limit_is_explicit_and_keeps_cursor(tmp_path):
         if method == "getblockchaininfo": return ({"blocks": 1}, None)
         if method == "getblockhash": return ("b1", None)
         if method == "getblock": return ({"hash": "b1", "height": 1, "previousblockhash": "b0",
-                                           "tx": [{"txid": "stake-tx", "is_coinstake": True}]}, None)
+                                           "tx": [{"txid": "stake-tx", "is_coinstake": True, "version": 672, "vin": [{"txid": "prev", "vout": 0}], "vout": [{"type": "data"}, {"type": "standard"}]}]}, None)
         if method == "getblockreward": return (None, "txindex disabled")
         if method == "listtransactions":
             return ([{"txid": f"tx{args[2]}", "vout": 0, "blockhash": "b1"}] * 1000, None)

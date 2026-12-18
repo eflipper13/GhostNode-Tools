@@ -53,6 +53,33 @@ def is_pos_transaction(transaction: Any) -> bool:
     return False
 
 
+def classify_block(block: Any) -> bool | None:
+    """Classify a validated getblock response using Core's first transaction rule.
+
+    Core CTransaction::IsCoinStake checks type 2, inputs, and DATA then
+    STANDARD outputs. Missing or contradictory RPC fields remain unknown.
+    """
+    if not isinstance(block, dict):
+        return None
+    txs = block.get("tx")
+    if not isinstance(txs, list) or not txs or not isinstance(txs[0], dict):
+        return None
+    tx = txs[0]
+    version, vin, outputs = tx.get("version"), tx.get("vin"), tx.get("vout")
+    if not isinstance(version, int) or isinstance(version, bool) or not isinstance(vin, list) or not vin or not isinstance(outputs, list):
+        return None
+    kind = (version >> 8) & 255
+    if not 0xA0 <= (version & 255) <= 0xBF:
+        return None
+    if kind == 2:
+        if len(outputs) >= 2 and isinstance(outputs[0], dict) and outputs[0].get("type") == "data" and isinstance(outputs[1], dict) and outputs[1].get("type") == "standard":
+            return True
+        return None
+    if kind == 1 and outputs and all(isinstance(out, dict) for out in outputs):
+        return False
+    return None
+
+
 class StalePlan(RuntimeError):
     """The read-only RPC plan no longer matches the writer database state."""
 
@@ -215,8 +242,8 @@ def prepare_block_plan(path: str | Path, rpc: RPC, network: str = "main", batch_
         blocks.append(block)
         txs = block.get("tx")
         first_tx = txs[0] if isinstance(txs, list) and txs else None
-        is_pos = is_pos_transaction(first_tx)
-        if is_pos and first_tx.get("txid"):
+        is_pos = classify_block(block)
+        if is_pos and isinstance(first_tx, dict) and first_tx.get("txid"):
             if not wallet_history_loaded:
                 wallet_entries_cache, wallet_history_status = _list_wallet_transactions(rpc)
                 verified_history_index = build_verified_history_index(
@@ -300,7 +327,7 @@ def apply_block_plan(db: IntelligenceDB, plan: BlockScanPlan, wallet_name: str =
         for block, (reward_block, entries, history_status) in zip(plan.blocks, plan.rewards):
             txs = block.get("tx")
             first = txs[0] if isinstance(txs, list) and txs else None
-            is_pos = is_pos_transaction(first)
+            is_pos = classify_block(block)
             coinstake = first.get("txid") if is_pos and isinstance(first, dict) else None
             incomplete = is_pos and coinstake and history_status != "COMPLETE"
             if incomplete:
@@ -360,7 +387,7 @@ def scan_block(db: IntelligenceDB, rpc: RPC, network: str = "main") -> dict[str,
     is_pos = None
     coinstake = None
     if isinstance(first, dict):
-        is_pos = is_pos_transaction(first)
+        is_pos = classify_block(block)
         coinstake = first.get("txid") if is_pos else None
     db.save_block(block, network, is_pos, coinstake)
     return {"height": height, "hash": block_hash, "is_pos": is_pos, "coinstake_txid": coinstake}
@@ -382,7 +409,9 @@ def recover_block(db: IntelligenceDB, rpc: RPC, height: int, network: str = "mai
         return {"status": "UNKNOWN", "height": height, "error": "block validation failed"}
     txs = block.get("tx")
     first = txs[0] if isinstance(txs, list) and txs else None
-    if not isinstance(first, dict) or not is_pos_transaction(first):
+    if classify_block(block) is None:
+        return {"status": "UNKNOWN", "height": height, "hash": block_hash}
+    if not classify_block(block):
         return {"status": "NOT_POS", "height": height, "hash": block_hash}
     entries, history_status = _list_wallet_transactions(rpc)
     if entries is None:

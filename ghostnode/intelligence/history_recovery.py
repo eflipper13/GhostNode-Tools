@@ -11,7 +11,7 @@ from typing import Any, Callable
 from urllib.parse import quote
 
 from ghostnode.intelligence.collectors import (
-    MAX_TRANSACTION_PAGES, TRANSACTION_PAGE_SIZE, _get_block, is_pos_transaction,
+    MAX_TRANSACTION_PAGES, TRANSACTION_PAGE_SIZE, _get_block, classify_block,
 )
 from ghostnode.intelligence.db import SCHEMA_VERSION, IntelligenceDB, utc_now
 from ghostnode.intelligence.lock import CollectorLock
@@ -118,9 +118,6 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
                 continue
             if not isinstance(entry, dict) or entry.get("category") not in {"stake", "orphaned_stake"}:
                 continue
-            if entry.get("category") == "orphaned_stake":
-                _mark_orphaned(path, network, wallet_name, entry.get("txid"), lock_path)
-                continue
             height = entry.get("blockheight", entry.get("height"))
             txid, claimed_hash = entry.get("txid"), entry.get("blockhash")
             if not isinstance(height, int) or isinstance(height, bool) or height < 0:
@@ -134,11 +131,14 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
                 exhausted = True
                 resume_entry_cursor = entry_index
                 break
-            if hash_error or canonical_hash != claimed_hash:
-                if not hash_error and canonical_hash != claimed_hash:
-                    _mark_orphaned(path, network, wallet_name, txid, lock_path)
-                elif hash_error:
-                    page_unresolved += 1
+            if hash_error or not isinstance(canonical_hash, str) or not canonical_hash:
+                page_unresolved += 1
+                continue
+            if canonical_hash != claimed_hash:
+                _mark_orphaned(path, network, wallet_name, txid, lock_path)
+                continue
+            if entry.get("category") == "orphaned_stake":
+                page_unresolved += 1
                 continue
             blockhash_cache[height] = canonical_hash
             block = _get_block(bounded_rpc, height)
@@ -150,8 +150,8 @@ def recover_wallet_history(db_path: str, rpc: RPC, wallet_name: str = "ghostmain
                 continue
             txs = block.get("tx")
             coinstake = txs[0] if isinstance(txs, list) and txs else None
-            if not is_pos_transaction(coinstake) or not isinstance(coinstake, dict) or coinstake.get("txid") != txid:
-                _mark_orphaned(path, network, wallet_name, txid, lock_path)
+            if classify_block(block) is not True or not isinstance(coinstake, dict) or coinstake.get("txid") != txid:
+                page_unresolved += 1
                 continue
             input_txids = {item.get("txid") for item in coinstake.get("vin", [])
                            if isinstance(item, dict) and isinstance(item.get("txid"), str)}
@@ -353,10 +353,12 @@ def _mark_orphaned(path: str, network: str, wallet_name: str, txid: Any,
             db.connection.execute("BEGIN IMMEDIATE")
             try:
                 for row in rows:
+                    if row["status"] == RewardStatus.ORPHANED.value:
+                        continue
                     if row["status"] != RewardStatus.ORPHANED.value:
                         db.connection.execute(
                             "INSERT INTO reward_status_history(event_id,old_status,new_status,changed_at,reason) VALUES(?,?,?,?,?)",
-                            (row["id"], row["status"], RewardStatus.ORPHANED.value, now, "wallet history orphaned stake"),
+                            (row["id"], row["status"], RewardStatus.ORPHANED.value, now, "canonical block hash differs from recorded stake block"),
                         )
                     db.connection.execute(
                         "UPDATE staking_events SET status=?,orphaned_at=? WHERE id=?",

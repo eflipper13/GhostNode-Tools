@@ -287,9 +287,9 @@ def test_verified_historical_stake_uses_attributed_reward_not_wallet_amount(tmp_
         assert db.connection.execute("SELECT count(*) FROM staking_events").fetchone()[0] == 1
 
     entries[:] = [{**entry, "category": "orphaned_stake"}, funding]
-    assert recover_wallet_history(str(tmp_path / "history.sqlite3"), rpc)["status"] == "COMPLETE"
+    assert recover_wallet_history(str(tmp_path / "history.sqlite3"), rpc)["status"] == "PARTIAL"
     with IntelligenceDB(tmp_path / "history.sqlite3") as db:
-        assert db.connection.execute("SELECT status FROM staking_rewards").fetchone()[0] == "ORPHANED"
+        assert db.connection.execute("SELECT status FROM staking_rewards").fetchone()[0] == "MATURED"
 
 
 def test_multiple_verified_historical_rewards_are_recovered_once_each(tmp_path, monkeypatch):
@@ -499,10 +499,12 @@ def test_orphaned_stake_is_not_added_to_confirmed_income(tmp_path):
     def rpc(method, args):
         if method == "listtransactions":
             return [entry], None
-        raise AssertionError(f"orphaned candidate must not trigger {method}")
+        if method == "getblockhash":
+            return None, "block unavailable"
+        raise AssertionError(method)
 
     result = recover_wallet_history(str(tmp_path / "history.sqlite3"), rpc)
-    assert result["status"] == "COMPLETE"
+    assert result["status"] == "PARTIAL"
     with IntelligenceDB(tmp_path / "history.sqlite3") as db:
         assert db.connection.execute("SELECT count(*) FROM staking_rewards").fetchone()[0] == 0
 

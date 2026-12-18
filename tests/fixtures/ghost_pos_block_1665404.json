@@ -3,7 +3,7 @@
   "height": 1665404,
   "tx": [
     {
-      "txid": "65934ce1f8cfceacc04b431e70f8292b8c3ea17518f307c07a6f448b1aeee94f",
+      "version": 672, "txid": "65934ce1f8cfceacc04b431e70f8292b8c3ea17518f307c07a6f448b1aeee94f",
       "vin": [
         {
           "txid": "319f0e7f240de071b534ee566cba61708cf23a3dd4ed69797dd493a3674314e0",

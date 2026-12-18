@@ -5,7 +5,7 @@
   "nextblockhash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
   "nTx": 1,
   "tx": [{
-    "txid": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "version": 672, "txid": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
     "vin": [{"txid": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "vout": 2}],
     "vout": [
       {"n": 0, "type": "data", "data_hex": "00"},

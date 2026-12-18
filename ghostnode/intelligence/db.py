@@ -364,7 +364,7 @@ class IntelligenceDB:
                 validation_state=excluded.validation_state,is_pos=excluded.is_pos,
                 coinstake_txid=excluded.coinstake_txid,observed_at=excluded.observed_at""",
                 (network, block.get("hash"), block.get("height"), block.get("previousblockhash"),
-                 "block_observed", "OBSERVED", is_pos, coinstake_txid, now, source),
+                 "block_observed", "CLASSIFIED_POW" if is_pos is False else "OBSERVED", is_pos, coinstake_txid, now, source),
             )
         if advance_state:
             self.connection.execute(
@@ -493,7 +493,7 @@ class IntelligenceDB:
         self.connection.execute("BEGIN IMMEDIATE")
         try:
             observed = self.connection.execute(
-                "SELECT count(*) FROM block_validation_events WHERE network=? AND event_type='block_observed'",
+                "SELECT count(*) FROM chain_blocks WHERE network=?",
                 (network,),
             ).fetchone()[0]
             active = self.connection.execute(
@@ -505,17 +505,21 @@ class IntelligenceDB:
             pos = self.connection.execute(
                 "SELECT count(*) FROM chain_blocks WHERE network=? AND is_active=1 AND is_pos=1", (network,)
             ).fetchone()[0]
+            wallet = self.connection.execute(
+                """SELECT count(DISTINCT b.hash) FROM chain_blocks b JOIN staking_rewards r
+                ON r.network=b.network AND r.block_hash=b.hash WHERE b.network=? AND b.is_active=1
+                AND r.status!='ORPHANED'""", (network,)).fetchone()[0]
             reorgs = self.connection.execute(
                 "SELECT count(*) FROM reorg_events WHERE network=?", (network,)
             ).fetchone()[0]
             self.connection.execute(
                 """INSERT INTO validation_counters
-                (network,observed_blocks,active_chain_blocks,orphaned_blocks,pos_blocks,reorg_count,updated_at)
-                VALUES(?,?,?,?,?,?,?) ON CONFLICT(network) DO UPDATE SET
+                (network,observed_blocks,active_chain_blocks,orphaned_blocks,pos_blocks,wallet_stake_blocks,reorg_count,updated_at)
+                VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(network) DO UPDATE SET
                 observed_blocks=excluded.observed_blocks,active_chain_blocks=excluded.active_chain_blocks,
                 orphaned_blocks=excluded.orphaned_blocks,pos_blocks=excluded.pos_blocks,
-                reorg_count=excluded.reorg_count,updated_at=excluded.updated_at""",
-                (network, observed, active, orphaned, pos, reorgs, now),
+                wallet_stake_blocks=excluded.wallet_stake_blocks,reorg_count=excluded.reorg_count,updated_at=excluded.updated_at""",
+                (network, observed, active, orphaned, pos, wallet, reorgs, now),
             )
             self.connection.commit()
             return self.connection.execute("SELECT * FROM validation_counters WHERE network=?", (network,)).fetchone()
