@@ -209,7 +209,7 @@
   function renderUserOverview(snapshot) {
     const d=snapshot.data||{}, core=d.status?.data||{}, chain=core.blockchain||{}, wallet=d.wallet?.data||{}, stake=d.staking?.data||{};
     const collector=endpointStates.collector, summary=endpointStates.overview.data?.data?.rewards||{};
-    const stale=statusPhase==='STALE', statusUnavailable=statusPhase==='UNAVAILABLE';
+    const stale=statusPhase==='STALE'||snapshot.stale===true, statusUnavailable=statusPhase==='UNAVAILABLE'||(snapshot.collection_status==='UNAVAILABLE'&&!snapshot.stale);
     const overallState=statusUnavailable?'UNAVAILABLE':stale?'STALE':snapshot.status==='OK'?'OK':snapshot.status||'UNKNOWN';
     overviewState.textContent=overallState; overviewState.className=`badge ${overallState}`;
 
@@ -272,7 +272,7 @@
     const stake=d.staking?.data||{}; const stakingStatus=stake.staking==null?'N/A':stake.staking?'Active':'Inactive'; const mine=wallet.balances?.mine||{}, mineAtomic=wallet.balances_atomic||{}; const balanceRows=[['Name',text(wallet.wallet_name)],['Loaded',wallet.loaded==null?'N/A':wallet.loaded?'Yes':'NOT LOADED'],['Total wallet balance',atomicGhost(wallet.total_balance_atomic)],['Trusted plain',atomicGhost(mineAtomic.trusted)],['Blind trusted',atomicGhost(mineAtomic.blind_trusted)],['Anon trusted',atomicGhost(mineAtomic.anon_trusted)],['Unconfirmed',text(mine.untrusted_pending)],['Immature',atomicGhost(mineAtomic.immature)],['Staked Balance',atomicGhost(mineAtomic.staked)],['Staking Status',stakingStatus],['Minimum Stake Depth',text(stake.minstakeabledepth)],['Encryption',text(wallet.encryption)]];
     balanceRows.push(['Readiness',text(wallet.readiness)],['Monitoring mode',text(wallet.monitoring_mode)]);
     const walletSection=section('Wallet details',d.wallet?.status,balanceRows,'wide');
-    const setupSection=section('Setup and readiness',d.first_run?.status,[['Operating mode',text(d.first_run?.mode)],['Wallet readiness',text(d.first_run?.wallet_readiness)],['Staking monitoring',text(d.first_run?.staking_monitoring)],['Backup guidance',text(d.first_run?.backup_status)],['Dashboard bind',text(d.first_run?.dashboard_bind)],['Read-only',d.first_run?.read_only==null?'N/A':d.first_run.read_only?'Yes':'No']],'wide');
+    const setupSection=section('Setup and readiness',d.first_run?.status,[['Operating mode',text(d.first_run?.mode)],['Wallet readiness',text(d.first_run?.wallet_readiness)],['Staking monitoring',text(d.first_run?.staking_monitoring)],['Backup guidance',text(d.first_run?.backup_status)],['Primary dashboard bind',text(d.first_run?.dashboard_bind)],['Configured listeners',text(d.first_run?.dashboard_listeners?.bind_addresses?.join(', '))],['Network mode',text(d.first_run?.dashboard_listeners?.mode)],['LAN authentication',text(d.first_run?.dashboard_listeners?.lan_auth_mode)],['Read-only',d.first_run?.read_only==null?'N/A':d.first_run.read_only?'Yes':'No']],'wide');
     const advanced=document.createElement('details'); advanced.className='advanced'; const advancedTitle=document.createElement('summary'); advancedTitle.textContent='Wallet and setup diagnostics'; const advancedGrid=document.createElement('div'); advancedGrid.className='grid'; advancedGrid.append(walletSection,setupSection); advanced.append(advancedTitle,advancedGrid); stakingContent.appendChild(advanced);
     stakingContent.append(section('Staking',d.staking?.status,[['Enabled',stake.enabled==null?'N/A':stake.enabled?'Yes':'No'],['Staking',stakingStatus],['Cause',text(stake.cause_description||stake.cause)],['Active staking weight',atomicGhost(stake.wallet_weight)],['Network weight',atomicGhost(stake.network_weight)],['Minimum stake depth',text(stake.minstakeabledepth)],['Expected time',expected(stake.expected_time)+' (estimate)'],['Difficulty',stake.difficulty==null?'N/A':Number(stake.difficulty).toLocaleString('pl-PL',{maximumFractionDigits:4})],['Year reward rate',stake.percent_year_reward==null?'N/A':`${stake.percent_year_reward}% (not guaranteed APY)`]],'wide'));
     const intelligence=stake.intelligence||{};
@@ -474,8 +474,8 @@
       try {
         const snapshot=await fetchJson('/api/status');
         currentSnapshot=snapshot;
-        statusPhase=String(currentSnapshot.status||'').toUpperCase()==='OK'?'OK':'PARTIAL';
-        statusSuccessfulAt=currentSnapshot.updated_at||new Date().toISOString();
+        statusPhase=currentSnapshot.collection_status==='UNAVAILABLE'?(currentSnapshot.stale?'STALE':'UNAVAILABLE'):String(currentSnapshot.status||'').toUpperCase()==='OK'?'OK':'PARTIAL';
+        if (currentSnapshot.collection_status!=='UNAVAILABLE') statusSuccessfulAt=currentSnapshot.updated_at||new Date().toISOString();
         render(currentSnapshot);
       } catch (_) {
         statusPhase=currentSnapshot?'STALE':'UNAVAILABLE';

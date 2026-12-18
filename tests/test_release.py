@@ -75,3 +75,14 @@ def test_project_does_not_add_qa_browser_tools_as_runtime_dependencies():
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '"playwright"' not in pyproject.lower()
     assert "playwright==1.66.0" in (ROOT / "requirements-browser.txt").read_text(encoding="utf-8")
+
+
+def test_release_validation_rejects_stale_canonical_install_document(tmp_path):
+    import shutil
+    for name in ("pyproject.toml", "CHANGELOG.md", "README.md", "INSTALL.md", "requirements.lock", "ghostnode/__init__.py"):
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / name, target)
+    (tmp_path / "INSTALL.md").write_text("The latest published stable release is `v0.0.1`.")
+    with pytest.raises(ValueError, match="INSTALL.md stable release reference"):
+        validate_metadata(tmp_path)

@@ -35,7 +35,7 @@ def test_collector_api_exposes_detailed_run_status(tmp_path, run_status):
             db.finish_collector_run(run_id, run_status, finished_at="2026-11-05T12:01:00+00:00")
     result = collector(path)
     assert result["collector_status"] == run_status
-    assert result["status"] == "OK"
+    assert result["status"] == ("OK" if run_status == "SUCCESS" else "PARTIAL" if run_status in {"PARTIAL", "RUNNING"} else "UNKNOWN")
 
 
 def test_collector_api_reports_baseline_status(tmp_path):
@@ -165,7 +165,7 @@ async def test_intelligence_api_reads_fixture_and_limits(monkeypatch, tmp_path):
     path = tmp_path / "staking.sqlite3"
     from datetime import datetime, timezone
     captured = "2026-11-05T12:00:00+00:00"
-    reference = datetime(2026, 11, 5, 13, 0, tzinfo=timezone.utc)
+    reference = datetime(2026, 11, 5, 12, 15, tzinfo=timezone.utc)
     with IntelligenceDB(path) as db:
         db.save_snapshot({"captured_at": captured, "wallet_name": "ghostmain", "wallet_weight": 10, "rpc_status": "OK"})
     monkeypatch.setattr(web, "_intelligence_path", lambda: path)

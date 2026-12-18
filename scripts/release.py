@@ -112,6 +112,10 @@ def validate_metadata(root: Path = ROOT) -> ReleaseMetadata:
         raise ValueError("README.md must identify the latest published stable release")
     validate_version_policy(package_version, module_match.group(1), stable_versions[0], stable_match.group(1))
 
+    install = (root / "INSTALL.md").read_text(encoding="utf-8")
+    if f"The latest published stable release is `v{stable_match.group(1)}`" not in install:
+        raise ValueError("INSTALL.md stable release reference does not match README")
+
     locked = parse_lock((root / "requirements.lock").read_text(encoding="utf-8"))
     _validate_requirements(project.get("dependencies", []), locked, "project")
     build_system = pyproject.get("build-system", {})

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Bound dashboard snapshot collection across both listener event loops, with
+  short-lived caching and explicit unavailable/stale states during RPC outages.
+- Report the full validated listener configuration while preserving the primary
+  bind field and accepted trusted-LAN access.
+- Record degraded collector outcomes accurately and include snapshot RPC health
+  and freshness in intelligence overview status, without rewriting historical data.
+- Harden exact hashed setuptools, wheel and pytest pins; retire obsolete repository
+  checksum lists and validate the canonical installation version reference.
+- Share duplicate network RPC reads within a snapshot, reduce no-op history log
+  noise, and use WAL-safe SQLite backups before migration initialization.
+
 ## 0.3.7
 
 - Align stable package, CLI, README, installation guidance, and changelog

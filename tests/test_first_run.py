@@ -95,3 +95,18 @@ def test_init_unsynchronized_node_warns_and_unknown_wallet_path_is_explicit(tmp_
     security = next(stage for stage in report["stages"] if stage["name"] == "wallet_security")
     assert security["details"]["backup_status"] == "GUIDANCE_AVAILABLE"
     assert security["details"]["wallet_location"]["status"] == "WALLET_PATH_UNKNOWN"
+
+
+def test_first_run_reports_validated_configured_listeners(tmp_path, monkeypatch):
+    from dataclasses import replace
+    monkeypatch.setattr("ghostnode.network.available_lan_ipv4", lambda: ("192.168.10.2",))
+    responses = rpc_responses()
+    base = local_config(tmp_path)
+    for auth in ("token_required", "trusted_lan"):
+        config = replace(base, dashboard_mode="localhost_lan", dashboard_lan_address="192.168.10.2",
+                         dashboard_lan_auth_mode=auth)
+        report = first_run_report(config, rpc_call=lambda method, config: (responses[method], None))
+        details = next(s["details"] for s in report["stages"] if s["name"] == "dashboard")
+        assert details["dashboard_bind"] == "127.0.0.1"
+        assert details["dashboard_listeners"]["bind_addresses"] == ["127.0.0.1", "192.168.10.2"]
+        assert details["dashboard_listeners"]["lan_auth_mode"] == auth

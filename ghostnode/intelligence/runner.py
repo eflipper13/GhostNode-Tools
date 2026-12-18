@@ -9,6 +9,7 @@ from typing import Any
 
 from ghostnode.collectors.rpc import _call
 from ghostnode.config import Config
+from ghostnode import __version__
 from ghostnode.intelligence.collectors import (apply_block_plan, prepare_block_plan,
                                                 prepare_snapshot, save_snapshot_plan,
                                                 StalePlan)
@@ -19,6 +20,44 @@ from ghostnode.intelligence.lock import CollectorLock, InstanceLock
 from ghostnode.intelligence.history_recovery import recover_wallet_history
 
 LOG = logging.getLogger("ghostnode.collector")
+
+
+def operation_run_status(result: Any) -> str:
+    """SUCCESS requires explicit healthy data, including COMPLETE no-op scans.
+
+    Degraded/unknown/missing results are PARTIAL; explicit unavailable/error
+    outcomes are FAILED. Nested once operations use the worst outcome.
+    Counts do not determine health. Existing historical run rows are untouched.
+    """
+    if not isinstance(result, dict):
+        return "PARTIAL"
+    states = [result[key] for key in ("status", "rpc_status") if key in result]
+    mapped = []
+    for state in states:
+        if state in {"OK", "COMPLETE", "SUCCESS", "NOT_POS"}:
+            mapped.append("SUCCESS")
+        elif state in {"FAILED", "ERROR", "UNAVAILABLE", "RPC_ERROR"}:
+            mapped.append("FAILED")
+        else:
+            mapped.append("PARTIAL")
+    for key in ("snapshot", "blocks", "history_recovery"):
+        if key in result:
+            mapped.append(operation_run_status(result[key]))
+    if "FAILED" in mapped:
+        return "FAILED"
+    if not mapped or "PARTIAL" in mapped:
+        return "PARTIAL"
+    return "SUCCESS"
+
+
+def _operation_summary(result):
+    if not isinstance(result, dict):
+        return {"status": "MISSING_RESULT"}
+    summary = {key: result[key] for key in ("status", "rpc_status", "history_status", "processed") if key in result}
+    for key in ("snapshot", "blocks", "history_recovery"):
+        if key in result:
+            summary[key] = _operation_summary(result[key])
+    return summary
 
 
 class CollectorRunner:
@@ -78,15 +117,17 @@ class CollectorRunner:
 
     def _finish_run(self, run_id: int, status: str, result: dict[str, Any] | None = None,
                     error: Exception | None = None) -> None:
+        metrics = result.get("blocks", result) if result else {}
+        metrics = metrics if isinstance(metrics, dict) else {}
         with CollectorLock(self.lock_path, blocking=True):
             with IntelligenceDB(self.db_path) as db:
                 db.finish_collector_run(
                     run_id, status,
-                    tip_height=result.get("height") if result else None,
-                    records_seen=result.get("processed") if result else None,
-                    records_written=result.get("processed") if result else None,
-                    error_code=type(error).__name__ if error else None,
-                    error_message=sanitize_error(error) if error else None,
+                    tip_height=metrics.get("height"),
+                    records_seen=metrics.get("processed"),
+                    records_written=metrics.get("processed"),
+                    error_code=type(error).__name__ if error else ("COLLECTION_DEGRADED" if status != "SUCCESS" else None),
+                    error_message=sanitize_error(error) if error else (sanitize_error(str(_operation_summary(result))) if status != "SUCCESS" else None),
                 )
 
     def run_snapshot(self) -> dict[str, Any]:
@@ -118,7 +159,8 @@ class CollectorRunner:
             str(self.db_path), self._rpc, self.wallet_name,
             lock_path=str(self.lock_path), page_budget=2,
         )
-        LOG.info("wallet history recovery: status=%s pages=%s processed=%s",
+        log = LOG.debug if result.get("unchanged") else LOG.info
+        log("wallet history recovery: status=%s pages=%s processed=%s",
                  result.get("status"), result.get("pages"), result.get("processed", 0))
         return result
 
@@ -131,17 +173,16 @@ class CollectorRunner:
                 ok, error = self.preflight()
                 if not ok:
                     raise RuntimeError("RPC_PREFLIGHT_FAILED")
-                self.run_snapshot()
-                result = {"status": "SNAPSHOT_OK"}
-                result = self.run_blocks()
-                result = result if isinstance(result, dict) else {}
+                result = {"snapshot": self.run_snapshot()}
+                result["blocks"] = self.run_blocks()
                 result["history_recovery"] = self.run_history_recovery()
             except Exception as exc:
                 self._finish_run(run_id, "PARTIAL" if result else "FAILED", result, exc)
                 LOG.error("collector once failed: %s", sanitize_error(exc))
                 return 1
-            self._finish_run(run_id, "SUCCESS", result)
-            return 0
+            status = operation_run_status(result)
+            self._finish_run(run_id, status, result)
+            return 0 if status == "SUCCESS" else 1
 
     def _worker(self, name: str, interval: float, operation) -> None:
         next_run = time.monotonic()
@@ -164,7 +205,7 @@ class CollectorRunner:
                     self._finish_run(run_id, "FAILED", result, exc)
                     raise
                 else:
-                    self._finish_run(run_id, "SUCCESS", result if isinstance(result, dict) else None)
+                    self._finish_run(run_id, operation_run_status(result), result if isinstance(result, dict) else None)
                     retry_delay = 1.0
                     next_run += interval
             except (RuntimeError, StalePlan) as exc:
@@ -181,8 +222,8 @@ class CollectorRunner:
         instance_lock.__enter__()
         try:
             self.recover_runs()
-            LOG.info("collector runner started: block_interval=%ss snapshot_interval=%ss lock=%s",
-                     self.block_interval, self.snapshot_interval, self.lock_path)
+            LOG.info("collector runner started: version=%s block_interval=%ss snapshot_interval=%ss lock=%s",
+                     __version__, self.block_interval, self.snapshot_interval, self.lock_path)
             threads = [
                 threading.Thread(target=self._worker, args=("block scan", self.block_interval, self.run_blocks),
                                  name="ghostnode-block-scanner"),
