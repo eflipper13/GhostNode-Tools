@@ -1,10 +1,11 @@
 from datetime import datetime, timezone
+from ghostnode.dashboard_snapshot import SnapshotFlight
 from json import JSONDecodeError
 from pathlib import Path
 from typing import Callable
 
 from ghostnode.collectors.network import collect_network
-from ghostnode.collectors.rpc import collect_rpc
+from ghostnode.collectors.rpc import collect_rpc, snapshot_rpc_cache
 from ghostnode.collectors.service import collect_service
 from ghostnode.collectors.system import collect_system
 from ghostnode.collectors.wallet import collect_wallet
@@ -64,6 +65,7 @@ def _dashboard_first_run(config: Config, wallet_result: Result,
     }
 
 
+@snapshot_rpc_cache()
 def collect_dashboard(config: Config) -> dict:
     """Collect a dashboard snapshot without depending on HTTP or Click."""
     wallet_result = collect_wallet(config)
@@ -110,13 +112,21 @@ def create_app(config: Config | None = None, clock: Callable[[], datetime] | Non
     settings = network_settings or load_network_settings(active_config.dashboard_network_config)
     if network_settings is None and active_config.dashboard_mode != "localhost":
         settings = NetworkSettings(active_config.dashboard_mode, active_config.dashboard_lan_address,
-                                   active_config.dashboard_port)
+                                   active_config.dashboard_port, active_config.dashboard_lan_auth_mode)
     settings = validate_network_settings(settings)
     expected_token = dashboard_token if dashboard_token is not None else read_dashboard_token(active_config.dashboard_token_file)
     if settings.mode == LAN_MODE and settings.lan_auth_mode == TOKEN_REQUIRED and not expected_token:
         raise ValueError("LAN dashboard mode requires GHOSTNODE_DASHBOARD_TOKEN_FILE or GHOSTNODE_DASHBOARD_TOKEN")
     templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
     app = FastAPI(title="GhostNode Tools", docs_url=None, redoc_url=None)
+
+    snapshots = SnapshotFlight(lambda: collect_dashboard(active_config))
+
+    async def current_snapshot():
+        snapshot = await snapshots.get()
+        snapshot["data"]["first_run"].update({"dashboard_bind": LOCALHOST,
+                                              "dashboard_listeners": settings.as_dict()})
+        return snapshot
 
     favicon_svg_v2 = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
                    '<path d="M16 3.5c-5.8 0-10 4.3-10 10v12l4-3.2 3 3.2 3-3.2 3 3.2 3-3.2 4 3.2v-12c0-5.7-4.2-10-10-10Z" '
@@ -194,7 +204,7 @@ def create_app(config: Config | None = None, clock: Callable[[], datetime] | Non
 
     @app.get("/", response_class=HTMLResponse)
     async def dashboard(request: Request):
-        snapshot = collect_dashboard(active_config)
+        snapshot = await current_snapshot()
         return templates.TemplateResponse(
             request=request,
             name="dashboard.html",
@@ -203,11 +213,11 @@ def create_app(config: Config | None = None, clock: Callable[[], datetime] | Non
 
     @app.get("/api/status")
     async def api_status():
-        return collect_dashboard(active_config)
+        return await current_snapshot()
 
     @app.get("/api/intelligence/overview")
     async def api_intelligence_overview():
-        return intelligence_overview(_intelligence_path())
+        return intelligence_overview(_intelligence_path(), now=clock() if clock else None)
 
     @app.get("/api/intelligence/performance")
     async def api_intelligence_performance(period: str = "24h", limit: int = 1000, range: str | None = None):

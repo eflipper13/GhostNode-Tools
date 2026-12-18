@@ -168,3 +168,13 @@ including the six verified import cleanups from PR #60. Historical tags and
 releases remain unchanged. The issue closeout records generated artifact
 digests and post-deployment evidence that cannot be known before the final
 release commit is fixed.
+
+## Retired repository checksum lists
+
+`RELEASE_MANIFEST.sha256` and `PUBLICATION_MANIFEST.sha256` were static
+per-file lists introduced in the historical v0.3.2 publication tree. Neither
+CI nor the current release/deployment procedure consumes them. They were
+removed during GNT-STAB-01 because later source changes made them misleading.
+Their original bytes remain in Git history and historical tags. Do not
+regenerate them as release evidence. Official immutable source archives and
+release-attached `SHA256SUMS` remain the distribution verification mechanism.

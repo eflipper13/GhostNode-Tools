@@ -57,9 +57,9 @@ def test_once_runs_one_snapshot_and_one_batch_after_preflight(tmp_path):
     item = make_runner(tmp_path)
     calls = []
     item.preflight = lambda: (True, None)
-    item.run_snapshot = lambda: calls.append("snapshot")
-    item.run_blocks = lambda: calls.append("blocks")
-    item.run_history_recovery = lambda: calls.append("history")
+    item.run_snapshot = lambda: (calls.append("snapshot") or {"rpc_status": "OK"})
+    item.run_blocks = lambda: (calls.append("blocks") or {"status": "OK"})
+    item.run_history_recovery = lambda: (calls.append("history") or {"status": "COMPLETE"})
     assert item.once() == 0
     assert calls == ["snapshot", "blocks", "history"]
 

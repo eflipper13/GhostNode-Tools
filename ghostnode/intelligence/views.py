@@ -29,7 +29,7 @@ def _error() -> dict[str, Any]:
     return {"status": "UNKNOWN", "data": [], "message": "Intelligence data unavailable"}
 
 
-def overview(path: str | Path) -> dict[str, Any]:
+def overview(path: str | Path, now: datetime | None = None) -> dict[str, Any]:
     if not Path(path).expanduser().exists():
         return {"status": "NOT STARTED", "data": {"rewards": {}, "blocks": {}, "staking": None}}
     try:
@@ -42,6 +42,18 @@ def overview(path: str | Path) -> dict[str, Any]:
             ).fetchone()
             rewards = financial_summary(db)
             status = "OK" if snapshot or counters else ("BASELINE ESTABLISHED" if baseline else "NOT STARTED")
+            if snapshot:
+                if snapshot["rpc_status"] != "OK":
+                    status = "UNKNOWN"
+                else:
+                    try:
+                        age = (now or datetime.now(timezone.utc)) - datetime.fromisoformat(snapshot["captured_at"])
+                        if age > timedelta(minutes=30) or age < timedelta(minutes=-5):
+                            status = "STALE"
+                    except (ValueError, TypeError):
+                        status = "UNKNOWN"
+            elif counters:
+                status = "UNKNOWN"
             return {"status": status, "data": {
                 "staking": dict(snapshot) if snapshot else None,
                 "rewards": rewards,
@@ -199,7 +211,9 @@ def collector(path: str | Path) -> dict[str, Any]:
             successful = db.connection.execute("SELECT * FROM collector_runs WHERE status='SUCCESS' ORDER BY finished_at DESC LIMIT 1").fetchone()
             state = db.connection.execute("SELECT * FROM chain_state LIMIT 1").fetchone()
             detailed_status = run["status"] if run else ("BASELINE_ESTABLISHED" if state else "NOT_STARTED")
-            return {"status": "OK" if run or state else "NOT STARTED",
+            health = ("OK" if run["status"] == "SUCCESS" else
+                      "PARTIAL" if run["status"] in {"PARTIAL", "RUNNING"} else "UNKNOWN") if run else ("BASELINE ESTABLISHED" if state else "NOT STARTED")
+            return {"status": health,
                     "collector_status": detailed_status, "data": {
                 "last_run": dict(run) if run else None,
                 "last_successful_run": dict(successful) if successful else None,

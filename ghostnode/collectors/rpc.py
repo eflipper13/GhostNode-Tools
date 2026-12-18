@@ -1,3 +1,6 @@
+from contextlib import contextmanager
+from contextvars import ContextVar
+from copy import deepcopy
 import json
 import logging
 import os
@@ -129,7 +132,7 @@ def _build_command(method: str, config: Config, wallet: str | None = None, args:
             *[_serialize_cli_arg(arg) for arg in (args or [])]]
 
 
-def _call(method: str, config: Config, wallet: str | None = None, args: list[Any] | None = None) -> tuple[dict[str, Any] | list[Any] | str | None, str | None]:
+def _execute_call(method: str, config: Config, wallet: str | None = None, args: list[Any] | None = None) -> tuple[dict[str, Any] | list[Any] | str | None, str | None]:
     if method not in _ALLOWED_METHODS:
         return None, "RPC method is not allowed"
     argument_error = _validate_args(method, args)
@@ -181,6 +184,28 @@ def _call(method: str, config: Config, wallet: str | None = None, args: list[Any
     if not isinstance(value, (dict, list)):
         return None, "RPC returned an unexpected response"
     return value, None
+
+
+_snapshot_network_cache = ContextVar("snapshot_network_cache", default=None)
+
+
+@contextmanager
+def snapshot_rpc_cache():
+    """Share getnetworkinfo only inside a single synchronous snapshot."""
+    token = _snapshot_network_cache.set({})
+    try:
+        yield
+    finally:
+        _snapshot_network_cache.reset(token)
+
+
+def _call(method: str, config: Config, wallet: str | None = None, args: list[Any] | None = None):
+    cache = _snapshot_network_cache.get()
+    if cache is None or method != "getnetworkinfo" or wallet or args:
+        return _execute_call(method, config, wallet, args)
+    if config not in cache:
+        cache[config] = _execute_call(method, config)
+    return deepcopy(cache[config])
 
 
 def collect_rpc(config: Config) -> Result:

@@ -8,6 +8,28 @@ from pathlib import Path
 
 from ghostnode.intelligence.collectors import collect_snapshot, scan_block, is_pos_transaction
 from ghostnode.intelligence.db import IntelligenceDB
+
+
+def test_migration_backup_includes_committed_wal_contents(tmp_path):
+    path = tmp_path / "legacy.sqlite3"
+    legacy = sqlite3.connect(path)
+    legacy.execute("PRAGMA journal_mode=WAL")
+    legacy.execute("PRAGMA wal_autocheckpoint=0")
+    legacy.execute("CREATE TABLE legacy_state (value TEXT NOT NULL)")
+    legacy.execute("INSERT INTO legacy_state VALUES ('committed-in-wal')")
+    legacy.commit()
+    assert Path(str(path) + "-wal").exists()
+
+    with IntelligenceDB(path):
+        pass
+
+    backup = sqlite3.connect(str(path) + ".pre-v10")
+    try:
+        assert backup.execute("SELECT value FROM legacy_state").fetchone() == ("committed-in-wal",)
+        assert backup.execute("SELECT name FROM sqlite_master WHERE name='staking_rewards'").fetchone() is None
+    finally:
+        backup.close()
+        legacy.close()
 from ghostnode.intelligence.lock import CollectorLock
 
 

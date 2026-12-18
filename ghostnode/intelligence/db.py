@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import json
-import shutil
 import sqlite3
+import os
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
@@ -147,17 +148,32 @@ class IntelligenceDB:
         self.connection.execute("PRAGMA busy_timeout = 10000")
         self.connection.execute("PRAGMA journal_mode = WAL")
         self.connection.execute("PRAGMA synchronous = NORMAL")
+        self._backup_before_migration()
         self.connection.executescript(SCHEMA)
         self._migrate(migration_hook)
+
+    def _backup_before_migration(self) -> None:
+        if self.connection.execute("PRAGMA user_version").fetchone()[0] >= SCHEMA_VERSION:
+            return
+        backup = self.path.with_name(self.path.name + f".pre-v{SCHEMA_VERSION}")
+        if backup.exists():
+            return
+        fd, temporary = tempfile.mkstemp(prefix=backup.name + ".", dir=backup.parent)
+        os.close(fd)
+        try:
+            with sqlite3.connect(temporary) as target:
+                self.connection.backup(target)
+                if target.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                    raise sqlite3.DatabaseError("migration backup integrity check failed")
+            os.replace(temporary, backup)
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
 
     def _migrate(self, migration_hook: Any = None) -> None:
         version = self.connection.execute("PRAGMA user_version").fetchone()[0]
         if version >= SCHEMA_VERSION:
             return
-        if self.path.exists() and self.path.stat().st_size:
-            backup = self.path.with_name(self.path.name + f".pre-v{SCHEMA_VERSION}")
-            if not backup.exists():
-                shutil.copy2(self.path, backup)
         self.connection.execute("BEGIN IMMEDIATE")
         try:
             columns = {row[1] for row in self.connection.execute("PRAGMA table_info(staking_rewards)")}

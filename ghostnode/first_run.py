@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from ghostnode.config import Config
+from ghostnode.network import NetworkSettings, load_network_settings, validate_network_settings
 from ghostnode.doctor import Check, GhostCoreDoctor
 from ghostnode.setup_guidance import wallet_setup_report
 
@@ -34,6 +35,11 @@ def _redacted_location(location: dict[str, Any]) -> dict[str, Any]:
 def first_run_report(config: Config, expected_network: str = "main",
                      rpc_call=None, network_plan: dict[str, Any] | None = None) -> dict[str, Any]:
     """Run existing diagnostics once and compose actionable first-run stages."""
+    settings = load_network_settings(config.dashboard_network_config)
+    if config.dashboard_mode != "localhost":
+        settings = validate_network_settings(NetworkSettings(config.dashboard_mode, config.dashboard_lan_address,
+                                                             config.dashboard_port, config.dashboard_lan_auth_mode))
+    listeners = settings.as_dict()
     checks = GhostCoreDoctor(config, expected_network=expected_network,
                              rpc_call=rpc_call).run()
     by_name = {check.name: check for check in checks}
@@ -65,7 +71,8 @@ def first_run_report(config: Config, expected_network: str = "main",
                "Staking readiness is reported from available node and wallet diagnostics."),
         {"name": "dashboard", "status": "PASS",
          "message": "The read-only dashboard is available on its configured interface after explicit operator review.",
-         "details": {"bind": "127.0.0.1", "mutating_actions": False,
+         "details": {"bind": "127.0.0.1", "dashboard_bind": "127.0.0.1",
+                     "dashboard_listeners": listeners, "mutating_actions": False,
                      "network": network_plan or {"mode": "localhost", "restart_required": True}}},
     ]
     statuses = {stage["status"] for stage in stages}
