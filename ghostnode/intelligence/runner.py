@@ -159,7 +159,7 @@ class CollectorRunner:
             str(self.db_path), self._rpc, self.wallet_name,
             lock_path=str(self.lock_path), page_budget=2,
         )
-        log = LOG.debug if result.get("status") == "COMPLETE" and not result.get("processed") else LOG.info
+        log = LOG.debug if result.get("unchanged") else LOG.info
         log("wallet history recovery: status=%s pages=%s processed=%s",
                  result.get("status"), result.get("pages"), result.get("processed", 0))
         return result

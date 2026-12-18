@@ -43,3 +43,15 @@ no unrelated runtime dependency was upgraded. Hashes were obtained from the
 specific PyPI release metadata and validated during isolated ARM64 installation.
 The build-system pins match the combined lock. Release evidence records the
 actual `pip check`, security scanner version and results, browser and CI gates.
+
+The full virtual-environment scan also found pip 25.1.1 installed by Python's
+venv bootstrap, outside the prior lock. The replacement lock now pins pip
+26.3.1 with its PyPI SHA-256. Reported affected code paths include malicious
+archive extraction, crafted entry-point paths, self-update module loading and
+[malicious-index double-encoded URLs](https://github.com/advisories/GHSA-qwm4-qh6w-59xr).
+The PyPA records PYSEC-2026-1795, -1796, -2875, -2876, -196 and -3721
+identify fixes through 26.2.0; the selected 26.3.1 is checked by the full
+environment scan as well as the dependency-lock scan. Source tar extraction
+mitigations also depend on Python's PEP 706 support; Python 3.13 supplies it.
+The bootstrap installer is used only to install the trusted hash-pinned
+replacement from the explicit PyPI index before application installation.
