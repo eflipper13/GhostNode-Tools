@@ -5,7 +5,7 @@ running Debian 13 with Python 3.13. It is read-only with respect to Ghost Core
 and wallet state. It does not unlock wallets, send transactions, or change node
 configuration.
 
-The latest published stable release is `v0.3.8`. Production installs must use
+The latest published stable release is `v0.3.9`. Production installs must use
 a reviewed, CI-verified commit SHA; an unspecified branch tip is not a stable
 release identifier.
 
@@ -206,6 +206,19 @@ first, and use SQLite's backup API from the verified backup into the intended
 database path. Do not overwrite records written since the backup without first
 assessing how to preserve them. Never stop Ghost Core as part of this process.
 
+## Virtual environment entry points
+
+Create a virtual environment directly at the path from which services and
+operators will run it. Do not rename or move an installed environment: pip,
+pytest and ghostnode console scripts embed their interpreter path in a shebang.
+Before activation, run `python scripts/check_venv_entrypoints.py .venv` and
+invoke `.venv/bin/ghostnode --version` from outside the checkout. For an
+upgrade, stop only GhostNode services, keep the old environment at a separate
+rollback path, create a **new** `.venv` at its final path, then install the
+hash-locked requirements and package. Reuse the reviewed source archive and
+restore the previous source/environment only if validation fails. A relocated
+old environment needs recreation at `.venv` before its console scripts work.
+
 ## Upgrade and rollback
 
 1. Record the current reviewed SHA, service health, schema version, chain
@@ -216,7 +229,7 @@ assessing how to preserve them. Never stop Ghost Core as part of this process.
 4. Stop only the GhostNode Tools services that must be stopped to replace
    application files. Keep Ghost Core running.
 5. Check out the exact target SHA, verify `git rev-parse HEAD`, create a fresh
-   Python 3.13 virtual environment, install the locked dependencies, and run
+   Python 3.13 virtual environment directly at its final path, install the locked dependencies, and run
    the documented checks.
 6. Start only the affected GhostNode Tools services and verify source parity,
    service health, LAN binding, API responses, database integrity, and normal

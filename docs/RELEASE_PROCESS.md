@@ -77,7 +77,9 @@ GitHub Release are the verified distribution artifacts.
 The archive builder uses `git archive`, so it contains tracked source from the
 selected commit and excludes `.git`, untracked local files, virtual
 environments, browser downloads, runtime databases, and local configuration.
-It normalizes gzip timestamps. Rebuilds from the same commit produce the same
+It normalizes gzip timestamps. Wheel and sdist QA are required for packaging
+changes; the official GitHub release distribution remains the source archive
+and SHA256SUMS. Rebuilds from the same commit produce the same
 archive bytes; the procedure still records and verifies the generated digest
 rather than assuming reproducibility.
 

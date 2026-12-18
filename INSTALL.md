@@ -4,7 +4,7 @@ GhostNode Tools supports Raspberry Pi ARM64 (aarch64) running Debian 13 with
 Python 3.13. It uses read-only Ghost Core integration and does not unlock
 wallets, create transactions, or change node settings.
 
-The latest published stable release is `v0.3.8`. Install only an exact
+The latest published stable release is `v0.3.9`. Install only an exact
 reviewed commit with successful CI, as described below; do not treat an
 unspecified branch tip as a stable release.
 
