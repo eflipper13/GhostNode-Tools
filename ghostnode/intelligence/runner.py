@@ -9,6 +9,7 @@ from typing import Any
 
 from ghostnode.collectors.rpc import _call
 from ghostnode.config import Config
+from ghostnode import __version__
 from ghostnode.intelligence.collectors import (apply_block_plan, prepare_block_plan,
                                                 prepare_snapshot, save_snapshot_plan,
                                                 StalePlan)
@@ -220,8 +221,8 @@ class CollectorRunner:
         instance_lock.__enter__()
         try:
             self.recover_runs()
-            LOG.info("collector runner started: block_interval=%ss snapshot_interval=%ss lock=%s",
-                     self.block_interval, self.snapshot_interval, self.lock_path)
+            LOG.info("collector runner started: version=%s block_interval=%ss snapshot_interval=%ss lock=%s",
+                     __version__, self.block_interval, self.snapshot_interval, self.lock_path)
             threads = [
                 threading.Thread(target=self._worker, args=("block scan", self.block_interval, self.run_blocks),
                                  name="ghostnode-block-scanner"),
