@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 0.3.12
+
+- Remove a tracked file that contained a revoked access secret; the service
+  it belonged to no longer exists, and history is preserved without rewrite.
+- Add a tracked-secret content scanner (`scripts/check_tracked_secrets.py`)
+  and run it in CI alongside the tracked-artifact policy.
+- Harden CI: pin GitHub Actions by full commit SHA, restrict workflow token
+  permissions to `contents: read`, add weekly Dependabot updates for pip and
+  GitHub Actions, and install browser QA dependencies from a hash-pinned
+  lockfile.
+- Add a CodeQL analysis workflow for Python.
+- Remove historical proposal and audit documents that no longer describe
+  the current system.
+- Cap the dashboard content container at 1600px on wide screens; the dark
+  theme remains the only dashboard theme.
+- No API, database schema, RPC, or reward-accounting changes.
+
 ## 0.3.11
 
 - Make the wheel-outside-checkout packaging test hermetic when run from a
