@@ -16,7 +16,7 @@ def forbidden_paths(paths: Iterable[str]) -> list[str]:
     """Return tracked paths that must not be part of the source repository."""
     rejected: list[str] = []
     for path in paths:
-        name = PurePosixPath(path).name
+        name = PurePosixPath(path).name.lower()
         if name in APPROVED_DEPENDENCY_LOCKFILES:
             continue
         if (
@@ -25,6 +25,10 @@ def forbidden_paths(paths: Iterable[str]) -> list[str]:
             or fnmatch.fnmatch(name, "*.lock")
             or name == ".env"
             or (name.startswith(".env.") and name != ".env.example")
+            or name in {"wallet.dat", "ghost.conf", "rpcauth"}
+            or fnmatch.fnmatch(name, "*.cookie")
+            or fnmatch.fnmatch(name, "*.pem")
+            or fnmatch.fnmatch(name, "*.key")
         ):
             rejected.append(path)
     return sorted(rejected)
