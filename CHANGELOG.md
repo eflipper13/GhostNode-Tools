@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 0.3.14
+
+- Refresh the dashboard visual design within the existing palette:
+  subtler 1px surfaces with unified radii instead of heavy multi-weight
+  borders, and row separators in definition lists.
+- Larger, clearer typography hierarchy: 24px title, 18px section
+  headings, sans field labels, no text below 12px, and larger KPI values
+  with a smaller unit span.
+- Reworked header and navigation: segmented tab control with 40px tabs
+  and buttons on desktop, stacked non-cramped header on mobile.
+- Taller Overview KPI cards and compact health tiles with status dots.
+- Charts gain subtle grid lines, a translucent area fill, and an
+  end-point marker; chart labels are now 12px.
+- Limited 140ms hover/focus transitions; reduced-motion behaviour
+  unchanged.
+- No API, database schema, RPC, or reward-accounting changes.
+
 ## 0.3.13
 
 - Update GitHub Actions pins (checkout, setup-python, upload-artifact) to

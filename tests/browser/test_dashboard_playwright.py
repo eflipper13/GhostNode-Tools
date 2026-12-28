@@ -874,3 +874,25 @@ def test_charts_fill_their_quarter_and_label_min_max_and_current(page, dashboard
     expect(stats.first).to_contain_text("Min:")
     expect(stats.first).to_contain_text("Max:")
     expect(stats.first).to_contain_text("Current:")
+
+
+def test_desktop_tabs_are_40px_and_visible_text_is_at_least_12px(page):
+    wait_for_dashboard(page)
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.get_by_role("tab", name="Overview").click()
+    heights = page.get_by_role("tab").evaluate_all("nodes => nodes.map(node => node.getBoundingClientRect().height)")
+    assert heights and all(height >= 40 for height in heights)
+    min_font_size = page.evaluate("""() => {
+      let minimum = Infinity;
+      for (const element of document.querySelectorAll('*')) {
+        const rect = element.getBoundingClientRect();
+        if (!rect.width || !rect.height) continue;
+        const style = getComputedStyle(element);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        const text = [...element.childNodes].filter(node => node.nodeType === 3).map(node => node.textContent.trim()).join(' ');
+        if (!text) continue;
+        minimum = Math.min(minimum, parseFloat(style.fontSize));
+      }
+      return minimum;
+    }""")
+    assert min_font_size >= 12
