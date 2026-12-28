@@ -315,3 +315,81 @@ def test_dashboard_keeps_existing_read_only_data_endpoints_and_financial_labels(
         assert label in template
     assert "const atomicGhost =" in template
     assert "Number(value)" not in template[template.index("const atomicGhost ="):template.index("const localDate =")]
+
+
+def _css_variable(template, name):
+    match = re.search(rf"{re.escape(name)}:(#[0-9A-Fa-f]{{6}})", template)
+    assert match is not None, name
+    return match.group(1)
+
+
+def _wcag_contrast(foreground, background):
+    def luminance(hex_color):
+        channels = [int(hex_color[index:index + 2], 16) / 255 for index in (1, 3, 5)]
+        linear = [channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4 for channel in channels]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    high, low = sorted((luminance(foreground), luminance(background)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def test_dashboard_small_purple_text_meets_aa_contrast_on_panel_and_raised():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    purple_text = _css_variable(template, "--purple-text")
+    for background_name in ("--raised", "--panel"):
+        ratio = _wcag_contrast(purple_text, _css_variable(template, background_name))
+        assert ratio >= 4.6, f"{background_name} contrast {ratio:.2f}:1 is below the 4.6:1 target"
+    assert _wcag_contrast(_css_variable(template, "--muted"), _css_variable(template, "--raised")) >= 4.5
+    assert _wcag_contrast(_css_variable(template, "--text"), _css_variable(template, "--panel")) >= 4.5
+    assert ".advanced summary{padding:10px 0;cursor:pointer;color:var(--purple-text)" in template
+    assert "summary{cursor:pointer;color:var(--purple-text);font-weight:650}" in template
+
+
+def test_dashboard_numbers_use_narrow_no_break_grouping_everywhere():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    script = template.split("<script>", 1)[1]
+    formatter = template[template.index("const atomicGhost ="):template.index("const localDate =")]
+    assert r"'\u202F'" in formatter
+    assert "groupedNumber(chain.blocks)" in script
+    assert "groupedNumber(chain.headers)" in script
+    assert "groupedNumber(stake.difficulty,4)" in script
+    assert ".toLocaleString()" not in script
+    assert "toLocaleString('pl-PL',{useGrouping:true" in script
+
+
+def test_dashboard_metric_value_never_breaks_inside_a_number():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    metric_rule = re.search(r"\.metric-value\{([^}]*)\}", template)
+    assert metric_rule is not None
+    assert "overflow-wrap:anywhere" not in metric_rule.group(1)
+    assert "overflow-wrap:normal" in metric_rule.group(1)
+    assert "container-type:inline-size" in template
+    assert "--font-value:clamp(.9rem,6cqw,1.4rem)" in template
+    assert ".metric-caption{font-size:.75rem}" in template
+    assert ".health-label{font-size:.75rem" in template
+    assert ".66rem" not in template
+
+
+def test_dashboard_charts_fill_their_width_and_label_the_series():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    chart = template[template.index("function chart("):template.index("function intelligenceTable(")]
+    assert "setAttribute('preserveAspectRatio','none')" in chart
+    assert "setAttribute('vector-effect','non-scaling-stroke')" in chart
+    assert "setAttribute('role','img')" in chart
+    assert "minimum ${minText}, maximum ${maxText}, current ${currentText}" in chart
+    assert "className='chart-stats'" in chart
+    assert "N/A — no data" in chart
+
+
+def test_dashboard_section_badges_suppress_purely_informational_ok_and_complete():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    script = template.split("<script>", 1)[1]
+    for function_name in ("function section(", "function intelligenceSection("):
+        start = script.index(function_name)
+        snippet = script[start:start + 600]
+        assert "['OK','COMPLETE'].includes(String(status||'').toUpperCase())" in snippet
+    # The global header status badge stays rendered from the snapshot.
+    assert 'id="dashboard-status" class="badge' in template
+    mobile = template[template.index("@media(max-width:520px)"):]
+    assert ".tab{font-size:.7rem;min-height:40px}" in mobile
+    assert "#time-filters button{min-height:40px}" in mobile

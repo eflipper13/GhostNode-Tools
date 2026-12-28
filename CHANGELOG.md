@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 0.3.11
+
+- Make the wheel-outside-checkout packaging test hermetic when run from a
+  repository virtual environment, by importing the child environment's
+  site-packages first and asserting the exact installed location.
+- Keep dashboard metric numbers on one line: group thousands with a narrow
+  no-break space, size metric values to their card, and stop breaking
+  inside numbers.
+- Stretch dashboard history charts to their full width and label each
+  series with its minimum, maximum, and current value.
+- Strengthen small purple dashboard text to WCAG AA contrast, raise the
+  smallest captions, suppress purely informational OK/COMPLETE section
+  badges, and enlarge mobile tab and history-range touch targets.
+- Reject wallet, RPC credential, cookie, certificate, and key files as
+  tracked artifacts in the repository artifact policy and `.gitignore`.
+- No API, database schema, RPC, or reward-accounting changes.
+
 ## 0.3.10
 
 - Classify observed blocks with the deployed Ghost Core 0.23.1.0 transaction rules. Preserve UNKNOWN when RPC evidence is incomplete.

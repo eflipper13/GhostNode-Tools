@@ -21,6 +21,12 @@ data/
 .env
 .env.*
 !.env.example
+wallet.dat
+ghost.conf
+rpcauth
+*.cookie
+*.pem
+*.key
 dist/
 build/
 *.egg-info/

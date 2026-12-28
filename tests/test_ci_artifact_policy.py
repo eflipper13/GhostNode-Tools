@@ -19,3 +19,18 @@ def test_environment_file_is_rejected():
 
 def test_environment_template_remains_allowed():
     assert forbidden_paths([".env.example"]) == []
+
+
+def test_wallet_and_rpc_credential_files_are_rejected():
+    for path in ("wallet.dat", "data/wallet.dat", "WALLET.DAT", "ghost.conf", "rpcauth"):
+        assert forbidden_paths([path]) == [path], path
+
+
+def test_key_cookie_and_certificate_files_are_rejected():
+    for path in ("rpc.cookie", ".cookie", "cert.pem", "node.key", "TLS.KEY"):
+        assert forbidden_paths([path]) == [path], path
+
+
+def test_dependency_lockfile_still_allowed_despite_lock_patterns():
+    assert forbidden_paths(["requirements.lock"]) == []
+    assert forbidden_paths(["config/requirements.lock"]) == []
