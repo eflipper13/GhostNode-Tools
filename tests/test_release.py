@@ -10,6 +10,7 @@ import pytest
 
 from scripts.release import (
     ROOT,
+    _is_forbidden_archive_path,
     parse_lock,
     source_archive_bytes,
     validate_archive_bytes,
@@ -69,6 +70,13 @@ def test_source_archive_rejects_local_database_and_environment_paths():
 
     with pytest.raises(ValueError, match="private or generated path"):
         validate_archive_bytes(stream.getvalue(), "ghostnode-tools-candidate")
+
+
+def test_browser_lockfile_is_allowed_in_source_archive():
+    from pathlib import PurePosixPath
+
+    assert not _is_forbidden_archive_path(PurePosixPath("requirements-browser.lock"))
+    assert _is_forbidden_archive_path(PurePosixPath("other.lock"))
 
 
 def test_project_does_not_add_qa_browser_tools_as_runtime_dependencies():

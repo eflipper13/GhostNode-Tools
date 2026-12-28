@@ -13,6 +13,7 @@ data/
 *.shm
 *.lock
 !requirements.lock
+!requirements-browser.lock
 *.lock.instance
 *.bak
 *.tar.gz

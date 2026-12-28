@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-24.04-arm
@@ -11,10 +14,10 @@ jobs:
     env:
       PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT: '30000'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Fetch the stable visual baseline
         run: git fetch --depth=1 origin refs/tags/v0.3.5:refs/tags/v0.3.5
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.13'
       - run: env -u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL PIP_CONFIG_FILE=/dev/null python -m pip install --no-cache-dir --index-url https://pypi.org/simple --require-hashes -r requirements.lock
@@ -28,7 +31,7 @@ jobs:
           python scripts/release.py archive --commit "$(git rev-parse HEAD)" --output-dir "$candidate_dir"
           (cd "$candidate_dir" && sha256sum -c SHA256SUMS)
       - name: Install isolated Playwright test dependency
-        run: env -u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL PIP_CONFIG_FILE=/dev/null python -m pip install --no-cache-dir --index-url https://pypi.org/simple -r requirements-browser.txt
+        run: env -u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL PIP_CONFIG_FILE=/dev/null python -m pip install --no-cache-dir --index-url https://pypi.org/simple --require-hashes -r requirements-browser.lock
       - name: Install Playwright Linux runtime library
         run: |
           sudo apt-get update
@@ -64,7 +67,7 @@ jobs:
       - run: python scripts/check_tracked_secrets.py
       - name: Upload Playwright visual and failure evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: dashboard-playwright-visual-evidence
           path: test-results/

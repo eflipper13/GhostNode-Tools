@@ -38,6 +38,7 @@ def test_key_cookie_and_certificate_files_are_rejected():
 def test_dependency_lockfile_still_allowed_despite_lock_patterns():
     assert forbidden_paths(["requirements.lock"]) == []
     assert forbidden_paths(["config/requirements.lock"]) == []
+    assert forbidden_paths(["requirements-browser.lock"]) == []
 
 
 def test_ci_workflow_runs_tracked_secret_scan():
