@@ -22,8 +22,8 @@ from scripts.release import (
 def test_current_package_version_and_dependency_lock_are_consistent():
     metadata = validate_metadata(ROOT)
 
-    assert metadata.package_version == "0.3.15"
-    assert metadata.stable_version == "0.3.15"
+    assert metadata.package_version == "0.3.16"
+    assert metadata.stable_version == "0.3.16"
     assert metadata.locked_packages > 0
 
 
@@ -51,7 +51,7 @@ def test_source_archive_is_deterministic_and_matches_the_selected_git_tree():
     assert first == second
     assert hashlib.sha256(first).digest() == hashlib.sha256(second).digest()
     assert archive_root == second_root
-    assert archive_root.startswith("ghostnode-tools-0.3.15-src-")
+    assert archive_root.startswith("ghostnode-tools-0.3.16-src-")
     assert validate_archive_bytes(gzip.decompress(first), archive_root) > 0
 
     with tarfile.open(fileobj=io.BytesIO(gzip.decompress(first)), mode="r:") as archive:
