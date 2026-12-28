@@ -43,16 +43,19 @@ def test_wheel_installed_outside_checkout_serves_assets(tmp_path):
     child_site = next((environment / "lib").glob("python*/site-packages"))
     (child_site / "qa_dependencies.pth").write_text(sysconfig.get_paths()["purelib"] + "\n")
     python = environment / 'bin' / 'python'
-    subprocess.run([str(python), '-m', 'pip', 'install', '--no-deps', str(wheel)],
+    subprocess.run([str(python), '-m', 'pip', 'install', '--ignore-installed', '--no-deps', str(wheel)],
                    cwd=tmp_path, check=True, capture_output=True, text=True)
     assert invalid_entrypoints(environment) == []
-    script = '''import asyncio, pathlib, ghostnode, httpx
+    script = '''import sys
+sys.path.insert(0, 'CHILD_SITE')
+import asyncio, pathlib, ghostnode, httpx
 from ghostnode import web
 from ghostnode.config import Config
 from ghostnode.intelligence.db import IntelligenceDB
 from datetime import datetime, timezone
-assert 'site-packages' in str(pathlib.Path(ghostnode.__file__).resolve())
-assert not str(pathlib.Path(ghostnode.__file__).resolve()).startswith('SOURCE')
+resolved = pathlib.Path(ghostnode.__file__).resolve()
+assert resolved.is_relative_to(pathlib.Path('CHILD_SITE').resolve()), resolved
+assert not resolved.is_relative_to(pathlib.Path('SOURCE').resolve()), resolved
 with IntelligenceDB(pathlib.Path('synthetic.sqlite3')):
     pass
 web._intelligence_path = lambda: pathlib.Path('synthetic.sqlite3')
@@ -64,7 +67,7 @@ async def check():
             response=await client.get(route)
             assert response.status_code == 200,(route,response.status_code)
 asyncio.run(check())
-'''.replace('SOURCE', str(ROOT)).replace('NONEXISTENT', str(tmp_path / 'missing.json'))
+'''.replace('SOURCE', str(ROOT)).replace('CHILD_SITE', str(child_site)).replace('NONEXISTENT', str(tmp_path / 'missing.json'))
     checked = subprocess.run([str(python), '-c', script], cwd=tmp_path,
                              capture_output=True, text=True, env={**os.environ, 'PYTHONPATH': ''})
     assert checked.returncode == 0, checked.stderr
