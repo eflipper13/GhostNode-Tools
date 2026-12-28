@@ -203,8 +203,10 @@ def test_favicon_status_badge_association_and_desktop_tab_screenshots(page):
         if tab == "System":
             panels = page.locator("#system-content > section")
             expect(panels).to_have_count(5)
-            expect(panels.nth(2).get_by_role("heading")).to_have_text("System OK")
-            expect(panels.nth(3).get_by_role("heading")).to_have_text("Service diagnostics OK")
+            expect(panels.nth(2).get_by_role("heading")).to_have_text("System")
+            expect(panels.nth(3).get_by_role("heading")).to_have_text("Service diagnostics")
+            expect(panels.nth(2).locator(".badge")).to_have_count(0)
+            expect(panels.nth(3).locator(".badge")).to_have_count(0)
             system_width = panels.nth(2).evaluate("node => node.getBoundingClientRect().width")
             service_width = panels.nth(3).evaluate("node => node.getBoundingClientRect().width")
             assert service_width >= system_width * 0.95
@@ -664,7 +666,7 @@ def test_atomic_currency_formatting_handles_zero_large_and_negative_values_exact
     values = (
         (0, "0 GHOST"),
         (1, "0,00000001 GHOST"),
-        (123456789012345, "1 234 567,89012345 GHOST"),
+        (123456789012345, "1\u202f234\u202f567,89012345 GHOST"),
         (-1, "-0,00000001 GHOST"),
     )
     dashboard_server.state.responses["rewards"]["data"] = [
@@ -810,3 +812,65 @@ def test_chain_counts_render_from_real_backend_on_synthetic_database(page, dashb
     page.get_by_role("tab", name="Overview").click()
     expect(page.locator("#chain-monitoring-metrics")).to_contain_text("Observed")
     expect(page.locator("#chain-monitoring-metrics")).to_contain_text("1")
+
+
+@pytest.mark.parametrize("width,height", ((1440, 900), (1024, 768), (390, 844)))
+def test_metric_values_stay_on_one_line_at_desktop_and_mobile_widths(page, width, height):
+    wait_for_dashboard(page)
+    page.set_viewport_size({"width": width, "height": height})
+    page.get_by_role("tab", name="Overview").click()
+    values = page.locator("#user-overview .metric-value")
+    expect(values).to_have_count(4)
+    rows = values.evaluate_all("""nodes => nodes.map(node => ({
+      text: node.textContent,
+      height: node.getBoundingClientRect().height,
+      lineHeight: parseFloat(getComputedStyle(node).lineHeight),
+      fontSize: parseFloat(getComputedStyle(node).fontSize),
+      scrollWidth: node.scrollWidth,
+      clientWidth: node.clientWidth
+    }))""")
+    assert rows
+    for row in rows:
+        assert row["height"] <= row["lineHeight"] * 1.5, rows
+        assert row["scrollWidth"] <= row["clientWidth"] + 1, rows
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_charts_fill_their_quarter_and_label_min_max_and_current(page, dashboard_server):
+    wait_for_dashboard(page)
+    series = dashboard_server.state.responses["performance"]["series"]
+    series["network_weight"] = [{"value": 9000000000 + index} for index in range(5)]
+    series["difficulty"] = [{"value": 1.25 + index} for index in range(5)]
+    series["expected_time"] = [{"value": 3600 * (index + 1)} for index in range(5)]
+    series["cumulative_confirmed_rewards"] = [{"value_atomic": index} for index in range(5)]
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.get_by_role("tab", name="History").click()
+    page.get_by_role("button", name="Refresh").click()
+    expect(page.locator(".chart-stats").first).to_contain_text("Current: 9\u202f000\u202f000\u202f004")
+    expect(page.locator("#performance-history")).to_be_attached()
+    charts = page.locator(".chart svg")
+    expect(charts).to_have_count(4)
+    geometry = charts.evaluate_all("""nodes => nodes.map(svg => {
+      const path = svg.querySelector('path');
+      const svgRect = svg.getBoundingClientRect();
+      const pathRect = path.getBoundingClientRect();
+      return {
+        svgWidth: svgRect.width,
+        pathWidth: pathRect.width,
+        preserveAspectRatio: svg.getAttribute('preserveAspectRatio'),
+        vectorEffect: path.getAttribute('vector-effect'),
+        ariaLabel: svg.getAttribute('aria-label'),
+        role: svg.getAttribute('role')
+      };
+    })""")
+    for chart in geometry:
+        assert chart["preserveAspectRatio"] == "none"
+        assert chart["vectorEffect"] == "non-scaling-stroke"
+        assert chart["role"] == "img"
+        assert "minimum" in chart["ariaLabel"] and "maximum" in chart["ariaLabel"] and "current" in chart["ariaLabel"]
+        assert chart["pathWidth"] >= chart["svgWidth"] * 0.9, chart
+    stats = page.locator(".chart-stats")
+    expect(stats).to_have_count(4)
+    expect(stats.first).to_contain_text("Min:")
+    expect(stats.first).to_contain_text("Max:")
+    expect(stats.first).to_contain_text("Current:")
