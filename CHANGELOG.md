@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+## 0.3.15
+
+- Overview now fills the desktop viewport height with taller KPI cards,
+  and gains a compact node summary strip (block height, peers, uptime,
+  CPU) built from already-fetched snapshot data — no extra requests.
+- Metrics switch to two columns at up to 1100px wide, so long values such
+  as the expected reward time stay on one line at tablet widths.
+- Mobile and tablet touch targets grow to 44px; the stacked mobile
+  header, 1-column phone cards and 2-column tablet cards keep narrow
+  layouts readable without horizontal scrolling.
+- Deepen the surfaces within the existing palette family (darker
+  navy-purple backgrounds and cards) while keeping every contrast
+  threshold; healthy states are visually quieter so warnings stand out.
+- Background refresh is silent: once data is present, periodic refreshes
+  no longer flash LOADING states, and auto-refresh pauses entirely while
+  the page is hidden, resuming with a single refresh on return.
+- No API, database schema, RPC, or reward-accounting changes, and no new
+  dependencies or external resources.
+
 ## 0.3.14
 
 - Refresh the dashboard visual design within the existing palette:

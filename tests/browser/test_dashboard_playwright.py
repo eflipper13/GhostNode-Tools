@@ -383,7 +383,7 @@ def test_purple_neon_palette_separates_surfaces_and_statuses(page):
         ratios:{primaryTextOnPanel:ratio(getComputedStyle(document.body).color,mainPanel),mutedLabelOnRaised:ratio(getComputedStyle(document.querySelector('.metric-label')).color,card),healthyValue:ratio(healthy,card),activeTabText:ratio(active.color,active.backgroundColor),panelBorder:ratio(border,card),raisedToPanel:ratio(card,mainPanel),panelToPage:ratio(mainPanel,pageColor)}
       };
     }""")
-    expected = {"background":"#0C0D13","panel":"#302B3C","raised":"#46405E","line":"#71658B","purple":"#B59AFF","active":"#493479","healthy":"#B6FF00","text":"#F1EEFA","muted":"#BEB6D0"}
+    expected = {"background":"#070810","panel":"#2B273B","raised":"#423C5C","line":"#71658B","purple":"#B59AFF","active":"#493479","healthy":"#B6FF00","text":"#F1EEFA","muted":"#BEB6D0"}
     assert values["palette"] == expected
     assert values["rendered"]["healthy"] == "rgb(182, 255, 0)"
     assert values["ratios"]["primaryTextOnPanel"] >= 4.5
@@ -896,3 +896,66 @@ def test_desktop_tabs_are_40px_and_visible_text_is_at_least_12px(page):
       return minimum;
     }""")
     assert min_font_size >= 12
+
+
+@pytest.mark.parametrize("width,height", ((1440, 900), (1024, 768)))
+def test_long_metric_values_stay_on_one_line_and_node_summary_renders(page, dashboard_server, width, height):
+    wait_for_dashboard(page)
+    staking = dashboard_server.state.snapshot["data"]["staking"]["data"]
+    staking.update({"expected_time": 12 * 86400, "wallet_weight": "123456789012345"})
+    page.set_viewport_size({"width": width, "height": height})
+    page.get_by_role("tab", name="Overview").click()
+    page.get_by_role("button", name="Refresh").click()
+    expect(page.locator("#connection")).to_have_text("API connected", timeout=7000)
+    rows = page.locator("#user-overview .metric-value").evaluate_all("""nodes => nodes.map(node => ({
+      height: node.getBoundingClientRect().height,
+      lineHeight: parseFloat(getComputedStyle(node).lineHeight),
+      scrollWidth: node.scrollWidth,
+      clientWidth: node.clientWidth
+    }))""")
+    assert rows
+    for row in rows:
+        assert row["height"] <= row["lineHeight"] * 1.5, rows
+        assert row["scrollWidth"] <= row["clientWidth"] + 1, rows
+    summary = page.locator("#node-summary")
+    expect(summary).to_be_visible()
+    expect(summary).to_contain_text("Block height")
+    expect(summary).to_contain_text("1 200")
+    expect(summary).to_contain_text("Peers")
+    expect(summary).to_contain_text("Uptime")
+    expect(summary).to_contain_text("CPU")
+    expect(summary).to_contain_text("12.50%")
+
+
+def test_overview_primary_fills_panel_height_at_1920(page):
+    wait_for_dashboard(page)
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    page.get_by_role("tab", name="Overview").click()
+    geometry = page.evaluate("""() => {
+      const primary = document.querySelector('.overview-primary').getBoundingClientRect();
+      const panel = document.querySelector('#panel-overview').getBoundingClientRect();
+      return {primaryBottom: primary.bottom, panelBottom: panel.bottom};
+    }""")
+    assert geometry["panelBottom"] - geometry["primaryBottom"] <= 40
+    assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
+
+
+def test_background_refresh_pauses_while_page_hidden(page, dashboard_server):
+    wait_for_dashboard(page)
+    with dashboard_server.state.lock:
+        initial = dict(dashboard_server.state.counts)
+    page.evaluate("""() => {
+      Object.defineProperty(document, 'hidden', {configurable: true, get: () => true});
+      document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    try:
+        page.evaluate("refreshData()")
+        page.wait_for_timeout(700)
+        with dashboard_server.state.lock:
+            assert dashboard_server.state.counts == initial
+    finally:
+        page.evaluate("""() => {
+          Object.defineProperty(document, 'hidden', {configurable: true, get: () => false});
+          document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+    wait_for_counts(dashboard_server.state, {name: count + 1 for name, count in initial.items()})
