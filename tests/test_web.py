@@ -341,8 +341,8 @@ def test_dashboard_small_purple_text_meets_aa_contrast_on_panel_and_raised():
         assert ratio >= 4.6, f"{background_name} contrast {ratio:.2f}:1 is below the 4.6:1 target"
     assert _wcag_contrast(_css_variable(template, "--muted"), _css_variable(template, "--raised")) >= 4.5
     assert _wcag_contrast(_css_variable(template, "--text"), _css_variable(template, "--panel")) >= 4.5
-    assert ".advanced summary{padding:10px 0;cursor:pointer;color:var(--purple-text)" in template
-    assert "summary{cursor:pointer;color:var(--purple-text);font-weight:650}" in template
+    assert ".advanced summary{padding:10px 0 10px 22px;cursor:pointer;color:var(--purple-text)" in template
+    assert "summary{cursor:pointer;color:var(--purple-text);font-weight:650;list-style:none" in template
 
 
 def test_dashboard_numbers_use_narrow_no_break_grouping_everywhere():
@@ -364,7 +364,8 @@ def test_dashboard_metric_value_never_breaks_inside_a_number():
     assert "overflow-wrap:anywhere" not in metric_rule.group(1)
     assert "overflow-wrap:normal" in metric_rule.group(1)
     assert "container-type:inline-size" in template
-    assert "--font-value:clamp(.9rem,6cqw,1.4rem)" in template
+    assert "--font-value:clamp(1rem,6.4cqw,1.75rem)" in template
+    assert ".metric-unit{font-size:max(12px,.62em)}" in template
     assert ".metric-caption{font-size:.75rem}" in template
     assert ".health-label{font-size:.75rem" in template
     assert ".66rem" not in template
@@ -379,6 +380,9 @@ def test_dashboard_charts_fill_their_width_and_label_the_series():
     assert "minimum ${minText}, maximum ${maxText}, current ${currentText}" in chart
     assert "className='chart-stats'" in chart
     assert "N/A — no data" in chart
+    assert "'polygon'" in chart
+    assert "'line'" in chart
+    assert "chart-grid-line" in template
 
 
 def test_dashboard_section_badges_suppress_purely_informational_ok_and_complete():
@@ -391,7 +395,7 @@ def test_dashboard_section_badges_suppress_purely_informational_ok_and_complete(
     # The global header status badge stays rendered from the snapshot.
     assert 'id="dashboard-status" class="badge' in template
     mobile = template[template.index("@media(max-width:520px)"):]
-    assert ".tab{font-size:.7rem;min-height:40px}" in mobile
+    assert ".tab{font-size:.75rem;min-height:40px}" in mobile
     assert "#time-filters button{min-height:40px}" in mobile
 
 
@@ -399,3 +403,14 @@ def test_dashboard_wide_screens_cap_the_content_container_at_1600px():
     template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
     assert "@media(min-width:1680px){main{width:min(1600px,calc(100% - 40px))}}" in template
     assert "main{width:min(1480px,calc(100% - 40px))" in template
+
+
+def test_dashboard_desktop_tabs_are_40px_and_no_text_below_12px():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    assert ".tab{min-width:94px;min-height:40px;" in template
+    for token in (".62rem", ".66rem", ".68rem", ".72rem", ".74rem"):
+        assert token not in template
+    assert "font-size:.7rem" not in template
+    assert "font:600 .7rem" not in template
+    assert "font:700 .7rem" not in template
+    assert "font: .7rem" not in template
