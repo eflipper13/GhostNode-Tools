@@ -393,3 +393,9 @@ def test_dashboard_section_badges_suppress_purely_informational_ok_and_complete(
     mobile = template[template.index("@media(max-width:520px)"):]
     assert ".tab{font-size:.7rem;min-height:40px}" in mobile
     assert "#time-filters button{min-height:40px}" in mobile
+
+
+def test_dashboard_wide_screens_cap_the_content_container_at_1600px():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    assert "@media(min-width:1680px){main{width:min(1600px,calc(100% - 40px))}}" in template
+    assert "main{width:min(1480px,calc(100% - 40px))" in template
