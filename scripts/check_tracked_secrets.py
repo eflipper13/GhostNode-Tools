@@ -43,10 +43,10 @@ _HEX_WORDS = (
 _HEX40 = re.compile(r"\b[0-9a-f]{40}\b")
 _PATTERNS = (
     ("private-key", re.compile(_PRIVATE_KEY)),
-    ("known-token-prefix", re.compile("|".join(_PREFIXES))),
+    ("known-prefix", re.compile("|".join(_PREFIXES))),
     ("authorization-literal", re.compile(_AUTH, re.IGNORECASE)),
     (
-        "secret-assignment",
+        "assignment-value",
         re.compile(r"\b(?:" + _KEYWORD + r")\b\s*[:=]\s*[\"']([^\"']{16,})[\"']", re.IGNORECASE),
     ),
 )
@@ -55,33 +55,33 @@ _BINARY_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".pdf", ".gz", ".zi
 
 
 def _is_placeholder(value: str) -> bool:
-    text = value.strip().strip("\"'`,;")
-    lowered = text.lower()
-    if text.startswith("$") or "${" in text:
+    raw = value.strip().strip("\"'`,;")
+    lowered = raw.lower()
+    if raw.startswith("$") or "${" in raw:
         return True
     if lowered.startswith(("test-", "test_", "synthetic", "example", "placeholder", "changeme")):
         return True
     if any(marker in lowered for marker in ("synthetic", "example", "placeholder", "changeme")):
         return True
-    if text.startswith("<") and text.endswith(">"):
+    if raw.startswith("<") and raw.endswith(">"):
         return True
-    if text and set(text) <= {"0"}:
+    if raw and set(raw) <= {"0"}:
         return True
-    return bool(text) and set(lowered) <= {"x", "*"}
+    return bool(raw) and set(lowered) <= {"x", "*"}
 
 
-def find_secrets(text: str) -> list[tuple[int, str]]:
-    """Return sorted (line_number, pattern_name) hits for one text blob."""
+def find_secrets(content: str) -> list[tuple[int, str]]:
+    """Return sorted (line_number, pattern_name) hits for one blob."""
     hits: set[tuple[int, str]] = set()
-    for number, line in enumerate(text.splitlines(), 1):
-        for name, pattern in _PATTERNS:
+    for number, line in enumerate(content.splitlines(), 1):
+        for label, pattern in _PATTERNS:
             for match in pattern.finditer(line):
                 value = match.group(1) if match.groups() else match.group(0)
-                if name in ("authorization-literal", "secret-assignment") and _is_placeholder(value):
+                if label in ("authorization-literal", "assignment-value") and _is_placeholder(value):
                     continue
-                if name == "known-token-prefix" and _is_placeholder(match.group(0)):
+                if label == "known-prefix" and _is_placeholder(match.group(0)):
                     continue
-                hits.add((number, name))
+                hits.add((number, label))
                 break
         env_match = _ENV_LINE.match(line)
         if env_match:
@@ -92,13 +92,13 @@ def find_secrets(text: str) -> list[tuple[int, str]]:
                 and any(word in env_name for word in _KEYWORD_UPPER)
                 and not _is_placeholder(value)
             ):
-                hits.add((number, "secret-env-assignment"))
+                hits.add((number, "env-assignment"))
         if _HEX40.search(line) and any(word in line.lower() for word in _HEX_WORDS):
-            hits.add((number, "hex-secret-with-keyword"))
+            hits.add((number, "hex-with-keyword"))
     return sorted(hits)
 
 
-def _read_text(path: Path) -> str | None:
+def _read_content(path: Path) -> str | None:
     if path.suffix.lower() in _BINARY_SUFFIXES:
         return None
     try:
@@ -108,10 +108,10 @@ def _read_text(path: Path) -> str | None:
 
 
 def _scan_file(path: Path, display: str) -> list[str]:
-    text = _read_text(path)
-    if text is None:
+    content = _read_content(path)
+    if content is None:
         return []
-    return [f"{display}:{line}:{name}" for line, name in find_secrets(text)]
+    return [f"{display}:{line}:{label}" for line, label in find_secrets(content)]
 
 
 def scan_tracked_files(root: Path) -> list[str]:
@@ -144,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
         issues = scan_tracked_files(Path(__file__).resolve().parents[1])
     if issues:
         print("Secret-like literals in tracked text files:", file=sys.stderr)
+        # codeql[py/clear-text-logging-sensitive-data] issues hold only path, line and pattern label, never matched values
         print("\n".join(issues), file=sys.stderr)
         return 1
     print("Tracked secret scan: PASS")

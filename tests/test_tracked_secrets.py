@@ -16,7 +16,7 @@ def _names(text):
 
 def test_detects_known_token_prefix():
     line = "value = '" + "gh" + "p_" + "Ab3dEf7Gh9" * 3 + "'"
-    assert "known-token-prefix" in _names(line)
+    assert "known-prefix" in _names(line)
 
 
 def test_detects_authorization_literal():
@@ -27,7 +27,7 @@ def test_detects_authorization_literal():
 def test_detects_quoted_secret_assignment():
     keyword = "api" + "_" + "key"
     line = keyword + ' = "s3cr3t' + '-value-' + '1234567890"'
-    assert "secret-assignment" in _names(line)
+    assert "assignment-value" in _names(line)
 
 
 def test_detects_private_key_header():
@@ -37,12 +37,12 @@ def test_detects_private_key_header():
 
 def test_detects_hex_secret_next_to_keyword():
     line = "Tok" + "en: " + "0123456789abcdef" * 2 + "01234567"
-    assert "hex-secret-with-keyword" in _names(line)
+    assert "hex-with-keyword" in _names(line)
 
 
 def test_detects_env_assignment_with_secret_value():
     line = "GIT" + "EA_TOKEN=" + "Ab3dEf7Gh9" * 4
-    assert "secret-env-assignment" in _names(line)
+    assert "env-assignment" in _names(line)
 
 
 def test_allows_env_var_reference_and_placeholders():
@@ -62,7 +62,7 @@ def test_allows_plain_hex_without_keyword_and_path_settings():
 def test_scan_root_reports_file_line_and_pattern(tmp_path):
     secret_line = "value = '" + "gh" + "o_" + "Ab3dEf7Gh9" * 3 + "'"
     (tmp_path / "leak.txt").write_text(secret_line + "\n")
-    assert scan_root(tmp_path) == ["leak.txt:1:known-token-prefix"]
+    assert scan_root(tmp_path) == ["leak.txt:1:known-prefix"]
 
 
 def test_tracked_tree_passes_secret_scan():
