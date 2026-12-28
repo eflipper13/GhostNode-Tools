@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.3.17
+
+- Full HD polish: on very wide screens (>=1680px) Overview KPI cards grow
+  to ~200px with larger metric values (up to 2rem), a 28px title, 20px
+  section headings and 13px health/node labels, while keeping every
+  value on one line and the panel compact.
+- Mobile portrait polish: at <=520px the health and node-summary strips
+  become compact two-column vertical chips (label above value) instead
+  of eight full-width rows, making Overview noticeably shorter on
+  phones; tab padding is tightened so all tab labels fit at 360px.
+- No API, database schema, RPC, or reward-accounting changes.
+
 ## 0.3.16
 
 - Fix Overview proportions on wide desktop screens: KPI cards no longer

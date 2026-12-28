@@ -395,13 +395,13 @@ def test_dashboard_section_badges_suppress_purely_informational_ok_and_complete(
     # The global header status badge stays rendered from the snapshot.
     assert 'id="dashboard-status" class="badge' in template
     mobile = template[template.index("@media(max-width:520px)"):]
-    assert ".tab{font-size:.75rem;min-height:44px}" in mobile
+    assert ".tab{font-size:.75rem;min-height:44px;padding:6px 1px}" in mobile
     assert "#time-filters button{min-height:44px}" in mobile
 
 
 def test_dashboard_wide_screens_cap_the_content_container_at_1600px():
     template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
-    assert "@media(min-width:1680px){main{width:min(1600px,calc(100% - 40px))}}" in template
+    assert "@media(min-width:1680px){:root{--font-section:1.25rem;--font-value:clamp(1rem,7.5cqw,2rem)}main{width:min(1600px,calc(100% - 40px))}" in template
     assert "main{width:min(1480px,calc(100% - 40px))" in template
 
 
@@ -426,6 +426,10 @@ def test_dashboard_overview_proportions_layout_rules():
     assert "@media(max-width:1199px){.overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}" in template
     assert 'id="node-summary" class="node-summary"' in template
     assert "nodeItem('Block height',groupedNumber(chain.blocks))" in template
+    assert "@media(min-width:1680px){:root{--font-section:1.25rem;--font-value:clamp(1rem,7.5cqw,2rem)}" in template
+    assert ".metric{min-height:200px;padding:22px 24px}" in template
+    assert ".health-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.health-item{flex-wrap:wrap}" in template
+    assert ".node-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.node-item{flex-wrap:wrap}" in template
 
 
 def test_dashboard_background_refresh_is_silent_and_paused_when_hidden():
