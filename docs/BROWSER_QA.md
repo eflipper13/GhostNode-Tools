@@ -5,7 +5,8 @@ Browser tests run against a synthetic local HTTP server bound only to
 status and Intelligence JSON. Tests never contact the production dashboard,
 wallet RPC, Ghost Core, collector, or SQLite database.
 
-Playwright is pinned to `1.66.0` in `requirements-browser.txt`. That version
+Playwright is pinned to `1.66.1` in `requirements-browser.txt` and
+hash-pinned in `requirements-browser.lock`. That version
 pins the matching Playwright Chromium revision. Browser dependencies remain
 separate from `requirements.lock` and the application runtime dependencies.
 The supported browser environment is ARM64 Ubuntu 24.04 in GitHub Actions or a
@@ -21,7 +22,7 @@ python3.13 -m venv .venv-browser
 . .venv-browser/bin/activate
 python -m pip install -r requirements.lock
 python -m pip install -e . --no-deps
-python -m pip install -r requirements-browser.txt
+python -m pip install --require-hashes -r requirements-browser.lock
 PLAYWRIGHT_BROWSERS_PATH="$PWD/.playwright-browsers" python -m playwright install --with-deps --only-shell chromium
 PLAYWRIGHT_BROWSERS_PATH="$PWD/.playwright-browsers" python -m pytest -q tests/browser/test_dashboard_playwright.py
 GNT_QA_SKIP_BROWSER=1 python -m pytest -q

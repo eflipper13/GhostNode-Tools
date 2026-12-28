@@ -82,7 +82,7 @@ def test_browser_lockfile_is_allowed_in_source_archive():
 def test_project_does_not_add_qa_browser_tools_as_runtime_dependencies():
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '"playwright"' not in pyproject.lower()
-    assert "playwright==1.66.0" in (ROOT / "requirements-browser.txt").read_text(encoding="utf-8")
+    assert "playwright==1.66.1" in (ROOT / "requirements-browser.txt").read_text(encoding="utf-8")
 
 
 def test_release_validation_rejects_stale_canonical_install_document(tmp_path):
