@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.3.13
+
+- Update GitHub Actions pins (checkout, setup-python, upload-artifact) to
+  the v7 series.
+- Update psutil to 7.2.2 (requirement widened to `<8`) and refresh its
+  lockfile hashes.
+- Update Playwright to 1.66.1 and refresh the hash-pinned browser QA
+  lockfile; browser QA documentation updated accordingly.
+- No API, database schema, RPC, or reward-accounting changes.
+
 ## 0.3.12
 
 - Remove a tracked file that contained a revoked access secret; the service
