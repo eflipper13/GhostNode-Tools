@@ -1,8 +1,8 @@
 # Hash-pinned browser QA dependencies for linux/arm64, Python 3.13.
-# Generated from a clean install report of playwright==1.66.0:
-#   pip install --report report.json playwright==1.66.0
+# Generated from a clean install report of playwright==1.66.1:
+#   pip install --report report.json playwright==1.66.1
 # Install with: pip install --require-hashes -r requirements-browser.lock
-playwright==1.66.0 \
-    --hash=sha256:105f31249b7033963135601b312c7433389845bd2cabbd73e2f5fd6e2b3e67f3
+playwright==1.66.1 \
+    --hash=sha256:097918a80904f811c6a7c1f192b6e43c08a9dbd1aa9e9a1c47c0e281659ddc46
 greenlet==3.5.6 \
     --hash=sha256:c75116c9de79949de23006e2d9b35ee82874c594fcf5c0311b439acaa14b8441
