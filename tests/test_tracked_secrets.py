@@ -5,13 +5,13 @@ does not itself contain literals the scanner would flag.
 """
 from pathlib import Path
 
-from scripts.check_tracked_secrets import find_secrets, scan_root, scan_tracked_files
+from scripts.check_tracked_secrets import find_pattern_hits, scan_root, scan_tracked_files
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def _names(text):
-    return {name for _, name in find_secrets(text)}
+    return {name for _, name in find_pattern_hits(text)}
 
 
 def test_detects_known_token_prefix():
@@ -47,16 +47,16 @@ def test_detects_env_assignment_with_secret_value():
 
 def test_allows_env_var_reference_and_placeholders():
     keyword = "tok" + "en"
-    assert find_secrets("GIT" + "EA_TOKEN=$" + "{GIT" + "EA_TOKEN}") == []
-    assert find_secrets(keyword + ' = "test-' + 'token"') == []
-    assert find_secrets(keyword + ' = "synthetic-' + 'value-123456789"') == []
-    assert find_secrets(keyword + ' = "' + "0" * 24 + '"') == []
+    assert find_pattern_hits("GIT" + "EA_TOKEN=$" + "{GIT" + "EA_TOKEN}") == []
+    assert find_pattern_hits(keyword + ' = "test-' + 'token"') == []
+    assert find_pattern_hits(keyword + ' = "synthetic-' + 'value-123456789"') == []
+    assert find_pattern_hits(keyword + ' = "' + "0" * 24 + '"') == []
 
 
 def test_allows_plain_hex_without_keyword_and_path_settings():
-    assert find_secrets("commit " + "f" * 40) == []
+    assert find_pattern_hits("commit " + "f" * 40) == []
     path_line = "SOME_" + "TOKEN_FILE=/private/path/example.token"
-    assert find_secrets(path_line) == []
+    assert find_pattern_hits(path_line) == []
 
 
 def test_scan_root_reports_file_line_and_pattern(tmp_path):

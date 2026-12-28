@@ -70,7 +70,7 @@ def _is_placeholder(value: str) -> bool:
     return bool(raw) and set(lowered) <= {"x", "*"}
 
 
-def find_secrets(content: str) -> list[tuple[int, str]]:
+def find_pattern_hits(content: str) -> list[tuple[int, str]]:
     """Return sorted (line_number, pattern_name) hits for one blob."""
     hits: set[tuple[int, str]] = set()
     for number, line in enumerate(content.splitlines(), 1):
@@ -111,7 +111,7 @@ def _scan_file(path: Path, display: str) -> list[str]:
     content = _read_content(path)
     if content is None:
         return []
-    return [f"{display}:{line}:{label}" for line, label in find_secrets(content)]
+    return [f"{display}:{line}:{label}" for line, label in find_pattern_hits(content)]
 
 
 def scan_tracked_files(root: Path) -> list[str]:
