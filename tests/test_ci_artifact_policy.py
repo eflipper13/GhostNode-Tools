@@ -1,4 +1,8 @@
+from pathlib import Path
+
 from scripts.check_tracked_artifacts import forbidden_paths
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_approved_dependency_lockfile_is_allowed():
@@ -34,3 +38,10 @@ def test_key_cookie_and_certificate_files_are_rejected():
 def test_dependency_lockfile_still_allowed_despite_lock_patterns():
     assert forbidden_paths(["requirements.lock"]) == []
     assert forbidden_paths(["config/requirements.lock"]) == []
+    assert forbidden_paths(["requirements-browser.lock"]) == []
+
+
+def test_ci_workflow_runs_tracked_secret_scan():
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "python scripts/check_tracked_secrets.py" in workflow
+    assert workflow.index("check_tracked_artifacts.py") < workflow.index("check_tracked_secrets.py")

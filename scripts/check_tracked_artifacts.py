@@ -9,7 +9,7 @@ from pathlib import PurePosixPath
 from typing import Iterable
 
 
-APPROVED_DEPENDENCY_LOCKFILES = {"requirements.lock"}
+APPROVED_DEPENDENCY_LOCKFILES = {"requirements.lock", "requirements-browser.lock"}
 
 
 def forbidden_paths(paths: Iterable[str]) -> list[str]:

@@ -61,7 +61,6 @@ complete logs, and unrelated source.
 - Security: `SECURITY.md`
 - Ghost Core setup: `docs/GHOST_CORE_SETUP.md`
 - Intelligence design: `docs/staking-intelligence.md`
-- Reward engine: `docs/G5_8_HISTORICAL_REWARD_ENGINE.md`
 - Release history: `CHANGELOG.md`
 
 Update only the affected source of truth. Use existing documents for detailed

@@ -135,7 +135,7 @@ def _is_forbidden_archive_path(path: PurePosixPath) -> bool:
         return True
     if name.endswith((".sqlite", ".sqlite3", ".db", ".wal", ".shm", ".pem", ".key", ".cookie", ".bak")):
         return True
-    if name.endswith(".lock") and name != "requirements.lock":
+    if name.endswith(".lock") and name not in {"requirements.lock", "requirements-browser.lock"}:
         return True
     return name in {"wallet.dat", "rpcauth", "sha256sums"}
 

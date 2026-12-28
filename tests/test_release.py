@@ -10,6 +10,7 @@ import pytest
 
 from scripts.release import (
     ROOT,
+    _is_forbidden_archive_path,
     parse_lock,
     source_archive_bytes,
     validate_archive_bytes,
@@ -21,8 +22,8 @@ from scripts.release import (
 def test_current_package_version_and_dependency_lock_are_consistent():
     metadata = validate_metadata(ROOT)
 
-    assert metadata.package_version == "0.3.11"
-    assert metadata.stable_version == "0.3.11"
+    assert metadata.package_version == "0.3.12"
+    assert metadata.stable_version == "0.3.12"
     assert metadata.locked_packages > 0
 
 
@@ -50,7 +51,7 @@ def test_source_archive_is_deterministic_and_matches_the_selected_git_tree():
     assert first == second
     assert hashlib.sha256(first).digest() == hashlib.sha256(second).digest()
     assert archive_root == second_root
-    assert archive_root.startswith("ghostnode-tools-0.3.11-src-")
+    assert archive_root.startswith("ghostnode-tools-0.3.12-src-")
     assert validate_archive_bytes(gzip.decompress(first), archive_root) > 0
 
     with tarfile.open(fileobj=io.BytesIO(gzip.decompress(first)), mode="r:") as archive:
@@ -69,6 +70,13 @@ def test_source_archive_rejects_local_database_and_environment_paths():
 
     with pytest.raises(ValueError, match="private or generated path"):
         validate_archive_bytes(stream.getvalue(), "ghostnode-tools-candidate")
+
+
+def test_browser_lockfile_is_allowed_in_source_archive():
+    from pathlib import PurePosixPath
+
+    assert not _is_forbidden_archive_path(PurePosixPath("requirements-browser.lock"))
+    assert _is_forbidden_archive_path(PurePosixPath("other.lock"))
 
 
 def test_project_does_not_add_qa_browser_tools_as_runtime_dependencies():
