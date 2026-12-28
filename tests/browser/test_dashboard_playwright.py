@@ -110,8 +110,8 @@ def test_terminal_overview_fits_desktop_viewport_and_captures_screenshot(page, d
         template = TEMPLATE.read_text(encoding="utf-8")
         rendered = template.replace("{{ snapshot | tojson }}", json.dumps(dashboard_server.state.snapshot))
         rendered = rendered.replace("{{ snapshot.status }}", str(dashboard_server.state.snapshot["status"]))
-        css = re.search(r"<style>(.*?)</style>", rendered, re.S).group(1).encode()
-        js = re.search(r"<script>(.*?)</script>", rendered, re.S).group(1).encode()
+        css = rendered.split("<style>", 1)[1].rsplit("</style>", 1)[0].encode()
+        js = rendered.split("<script>", 1)[1].rsplit("</script>", 1)[0].encode()
         with dashboard_server.state.lock:
             request_counts = dict(dashboard_server.state.counts)
         assert request_counts == {"status": 1, "overview": 1, "performance": 1, "rewards": 1, "blocks": 1, "collector": 1, "history": 1}

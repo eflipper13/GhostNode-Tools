@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.3.18
+
+- Fix CodeQL findings: the read-only network proposal endpoint now returns
+  controlled validation messages without exception text, and the browser QA
+  test extracts rendered CSS/JS using literal boundaries instead of an HTML
+  tag regexp.
+- No database schema, RPC, or reward-accounting changes.
+
 ## 0.3.17
 
 - Full HD polish: on very wide screens (>=1680px) Overview KPI cards grow

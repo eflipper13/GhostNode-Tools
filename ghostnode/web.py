@@ -19,8 +19,9 @@ from ghostnode.intelligence.views import history_progress as intelligence_histor
 from ghostnode.intelligence.views import overview as intelligence_overview
 from ghostnode.intelligence.views import performance as intelligence_performance
 from ghostnode.intelligence.views import rewards as intelligence_rewards
-from ghostnode.network import (LAN_MODE, LOCALHOST, TOKEN_REQUIRED, NetworkSettings, load_network_settings,
-                               read_dashboard_token, token_is_valid, validate_network_settings)
+from ghostnode.network import (LAN_MODE, LOCALHOST, LOCALHOST_MODE, TOKEN_REQUIRED, TRUSTED_LAN, NetworkSettings,
+                               load_network_settings, read_dashboard_token, token_is_valid,
+                               validate_network_settings)
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -257,14 +258,31 @@ def create_app(config: Config | None = None, clock: Callable[[], datetime] | Non
         """Validate a proposal without writing files or changing listeners."""
         try:
             payload = await request.json()
-            if not isinstance(payload, dict):
-                raise ValueError("request body must be a JSON object")
-            proposed = NetworkSettings(payload.get("mode", settings.mode), payload.get("lan_address"),
-                                       int(payload.get("port", settings.port)),
-                                       payload.get("lan_auth_mode", settings.lan_auth_mode))
+        except (JSONDecodeError, ValueError):
+            return JSONResponse({"status": "ERROR", "message": "request body must be valid JSON"}, status_code=400)
+        if not isinstance(payload, dict):
+            return JSONResponse({"status": "ERROR", "message": "request body must be a JSON object"}, status_code=400)
+        mode = payload.get("mode", settings.mode)
+        port = payload.get("port", settings.port)
+        lan_address = payload.get("lan_address")
+        lan_auth_mode = payload.get("lan_auth_mode", settings.lan_auth_mode)
+        if not isinstance(mode, str) or mode not in {LOCALHOST_MODE, LAN_MODE}:
+            return JSONResponse({"status": "ERROR", "message": "unsupported dashboard network mode"}, status_code=400)
+        if isinstance(port, bool) or not isinstance(port, int):
+            return JSONResponse({"status": "ERROR", "message": "dashboard port must be an integer"}, status_code=400)
+        if not 1 <= port <= 65535:
+            return JSONResponse({"status": "ERROR", "message": "dashboard port must be between 1 and 65535"}, status_code=400)
+        if port < 1024:
+            return JSONResponse({"status": "ERROR", "message": "dashboard port must be unprivileged"}, status_code=400)
+        if mode == LOCALHOST_MODE and lan_address not in (None, ""):
+            return JSONResponse({"status": "ERROR", "message": "localhost mode cannot configure a LAN address"}, status_code=400)
+        if mode == LAN_MODE and lan_auth_mode not in {TOKEN_REQUIRED, TRUSTED_LAN}:
+            return JSONResponse({"status": "ERROR", "message": "unsupported LAN authentication mode"}, status_code=400)
+        try:
+            proposed = NetworkSettings(mode, lan_address, port, lan_auth_mode)
             checked = validate_network_settings(proposed)
-        except (ValueError, TypeError, KeyError, JSONDecodeError) as exc:
-            return JSONResponse({"status": "ERROR", "message": str(exc)}, status_code=400)
+        except (ValueError, TypeError, KeyError):
+            return JSONResponse({"status": "ERROR", "message": "invalid network settings proposal"}, status_code=400)
         return {"status": "PROPOSED", "data": {"settings": checked.as_dict(),
                                                   "applied": False,
                                                   "restart_required": True,
