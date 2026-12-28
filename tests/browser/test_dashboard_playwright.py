@@ -898,7 +898,7 @@ def test_desktop_tabs_are_40px_and_visible_text_is_at_least_12px(page):
     assert min_font_size >= 12
 
 
-@pytest.mark.parametrize("width,height", ((1440, 900), (1024, 768)))
+@pytest.mark.parametrize("width,height", ((1920, 1080), (1440, 900), (1366, 768), (1024, 768)))
 def test_long_metric_values_stay_on_one_line_and_node_summary_renders(page, dashboard_server, width, height):
     wait_for_dashboard(page)
     staking = dashboard_server.state.snapshot["data"]["staking"]["data"]
@@ -927,16 +927,38 @@ def test_long_metric_values_stay_on_one_line_and_node_summary_renders(page, dash
     expect(summary).to_contain_text("12.50%")
 
 
-def test_overview_primary_fills_panel_height_at_1920(page):
+def test_overview_proportions_at_1920(page):
     wait_for_dashboard(page)
     page.set_viewport_size({"width": 1920, "height": 1080})
     page.get_by_role("tab", name="Overview").click()
     geometry = page.evaluate("""() => {
-      const primary = document.querySelector('.overview-primary').getBoundingClientRect();
-      const panel = document.querySelector('#panel-overview').getBoundingClientRect();
-      return {primaryBottom: primary.bottom, panelBottom: panel.bottom};
+      const rect = (node) => { const r = node.getBoundingClientRect(); return {x: r.x, y: r.y, w: r.width, h: r.height, bottom: r.bottom}; };
+      return {
+        cards: [...document.querySelectorAll('#user-overview .metric')].map(rect),
+        primary: rect(document.querySelector('.overview-primary')),
+        status: rect(document.querySelector('#user-status')),
+        node: rect(document.querySelector('#node-summary')),
+        health: [...document.querySelectorAll('#user-status .health-item')].map(rect),
+        panel: rect(document.querySelector('#panel-overview')),
+        single: [...document.querySelectorAll('#user-overview .metric-value')].every(node =>
+          node.getBoundingClientRect().height <= parseFloat(getComputedStyle(node).lineHeight) * 1.5 &&
+          node.scrollWidth <= node.clientWidth + 1),
+      };
     }""")
-    assert geometry["panelBottom"] - geometry["primaryBottom"] <= 40
+    cards = geometry["cards"]
+    assert len(cards) == 4
+    assert all(140 <= card["h"] <= 240 for card in cards), cards
+    assert geometry["primary"]["h"] <= 540
+    assert geometry["primary"]["bottom"] <= 1080
+    # 2x2 KPI grid on the left, status/node column on the right.
+    assert cards[1]["x"] > cards[0]["x"] + 100
+    assert cards[2]["y"] > cards[0]["y"] + 100
+    assert abs(cards[2]["x"] - cards[0]["x"]) < 5
+    assert geometry["status"]["x"] >= cards[0]["x"] + cards[0]["w"] - 5
+    assert geometry["node"]["y"] > geometry["status"]["y"]
+    assert geometry["health"][1]["x"] > geometry["health"][0]["x"] + 100
+    assert geometry["single"] is True
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
 
 
