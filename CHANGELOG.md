@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.3.16
+
+- Fix Overview proportions on wide desktop screens: KPI cards no longer
+  stretch to the full panel height. At 1200px and above, Overview uses a
+  two-column hero layout — a 2x2 grid of KPI cards on the left and the
+  health and node-summary tiles stacked on the right at matching height.
+- Metrics now switch to two columns already at up to 1199px wide.
+- No other visual system, API, database schema, RPC, or
+  reward-accounting changes.
+
 ## 0.3.15
 
 - Overview now fills the desktop viewport height with taller KPI cards,

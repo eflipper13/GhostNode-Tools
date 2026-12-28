@@ -416,10 +416,14 @@ def test_dashboard_desktop_tabs_are_40px_and_no_text_below_12px():
     assert "font: .7rem" not in template
 
 
-def test_dashboard_overview_fills_height_and_metrics_go_two_column_at_1100px():
+def test_dashboard_overview_proportions_layout_rules():
     template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
-    assert ".overview-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;flex:1;grid-auto-rows:minmax(148px,1fr)}" in template
-    assert "@media(max-width:1100px){.overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}" in template
+    base_rule = template[template.index(".overview-metrics{display:grid"):template.index(".metric{")]
+    assert "flex:1" not in base_rule
+    assert "grid-auto-rows" not in base_rule
+    assert '@media(min-width:1200px){.overview-primary{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);grid-template-areas:"heading heading" "metrics status" "metrics node"' in template
+    assert ".overview-metrics{grid-area:metrics;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(148px,1fr)}" in template
+    assert "@media(max-width:1199px){.overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}" in template
     assert 'id="node-summary" class="node-summary"' in template
     assert "nodeItem('Block height',groupedNumber(chain.blocks))" in template
 
