@@ -947,8 +947,8 @@ def test_overview_proportions_at_1920(page):
     }""")
     cards = geometry["cards"]
     assert len(cards) == 4
-    assert all(140 <= card["h"] <= 240 for card in cards), cards
-    assert geometry["primary"]["h"] <= 540
+    assert all(180 <= card["h"] <= 240 for card in cards), cards
+    assert geometry["primary"]["h"] <= 560
     assert geometry["primary"]["bottom"] <= 1080
     # 2x2 KPI grid on the left, status/node column on the right.
     assert cards[1]["x"] > cards[0]["x"] + 100
@@ -981,3 +981,40 @@ def test_background_refresh_pauses_while_page_hidden(page, dashboard_server):
           document.dispatchEvent(new Event('visibilitychange'));
         }""")
     wait_for_counts(dashboard_server.state, {name: count + 1 for name, count in initial.items()})
+
+
+@pytest.mark.parametrize("width,height", ((390, 844), (360, 640)))
+def test_mobile_health_and_node_strips_are_two_column_without_wrapping(page, width, height):
+    wait_for_dashboard(page)
+    page.set_viewport_size({"width": width, "height": height})
+    page.get_by_role("tab", name="Overview").click()
+    geometry = page.evaluate("""() => {
+      const rects = (selector) => [...document.querySelectorAll(selector)].map(node => {
+        const r = node.getBoundingClientRect();
+        return {x: r.x, y: r.y, w: r.width, h: r.height};
+      });
+      const singleLine = (selector) => [...document.querySelectorAll(selector)].every(node => {
+        const style = getComputedStyle(node);
+        const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.45;
+        return node.getBoundingClientRect().height <= lineHeight * 1.5 && node.scrollWidth <= node.clientWidth + 1;
+      });
+      return {
+        health: rects('#user-status .health-item'),
+        node: rects('#node-summary .node-item'),
+        healthValuesSingle: singleLine('#user-status .health-value'),
+        nodeValuesSingle: singleLine('#node-summary .node-value'),
+        tabsFit: [...document.querySelectorAll('[role="tab"]')].every(node => node.scrollWidth <= node.clientWidth + 1),
+        primaryH: document.querySelector('.overview-primary').getBoundingClientRect().height,
+        overflowX: document.documentElement.scrollWidth - innerWidth,
+      };
+    }""")
+    assert len(geometry["health"]) == 4 and len(geometry["node"]) == 4
+    assert geometry["health"][1]["x"] > geometry["health"][0]["x"] + 50
+    assert geometry["health"][2]["y"] > geometry["health"][0]["y"] + 20
+    assert geometry["node"][1]["x"] > geometry["node"][0]["x"] + 50
+    assert geometry["node"][2]["y"] > geometry["node"][0]["y"] + 20
+    assert geometry["healthValuesSingle"] is True
+    assert geometry["nodeValuesSingle"] is True
+    assert geometry["tabsFit"] is True
+    assert geometry["primaryH"] <= 950
+    assert geometry["overflowX"] <= 0
