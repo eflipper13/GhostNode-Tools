@@ -61,6 +61,7 @@ jobs:
       - run: git diff --check
       - name: reject local data artifacts
         run: python scripts/check_tracked_artifacts.py
+      - run: python scripts/check_tracked_secrets.py
       - name: Upload Playwright visual and failure evidence
         if: always()
         uses: actions/upload-artifact@v4
