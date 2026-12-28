@@ -395,8 +395,8 @@ def test_dashboard_section_badges_suppress_purely_informational_ok_and_complete(
     # The global header status badge stays rendered from the snapshot.
     assert 'id="dashboard-status" class="badge' in template
     mobile = template[template.index("@media(max-width:520px)"):]
-    assert ".tab{font-size:.75rem;min-height:40px}" in mobile
-    assert "#time-filters button{min-height:40px}" in mobile
+    assert ".tab{font-size:.75rem;min-height:44px}" in mobile
+    assert "#time-filters button{min-height:44px}" in mobile
 
 
 def test_dashboard_wide_screens_cap_the_content_container_at_1600px():
@@ -414,3 +414,21 @@ def test_dashboard_desktop_tabs_are_40px_and_no_text_below_12px():
     assert "font:600 .7rem" not in template
     assert "font:700 .7rem" not in template
     assert "font: .7rem" not in template
+
+
+def test_dashboard_overview_fills_height_and_metrics_go_two_column_at_1100px():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    assert ".overview-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;flex:1;grid-auto-rows:minmax(148px,1fr)}" in template
+    assert "@media(max-width:1100px){.overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}" in template
+    assert 'id="node-summary" class="node-summary"' in template
+    assert "nodeItem('Block height',groupedNumber(chain.blocks))" in template
+
+
+def test_dashboard_background_refresh_is_silent_and_paused_when_hidden():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    script = template.split("<script>", 1)[1]
+    assert "if (document.hidden) return;" in script
+    assert "const silentRefresh=hasCompletedRefresh;" in script
+    assert "if (!old.data) { endpointStates[name]={...old,phase:'LOADING'}; renderIntelligence(); }" in script
+    assert "document.addEventListener('visibilitychange'" in script
+    assert "clearInterval(refreshTimer)" in script
