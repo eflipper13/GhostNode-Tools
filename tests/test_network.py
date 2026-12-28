@@ -166,3 +166,35 @@ async def test_network_proposal_does_not_write_or_apply(monkeypatch, tmp_path):
     assert response.status_code == 200
     assert response.json()["data"]["applied"] is False
     assert not path.exists()
+
+
+@pytest.mark.anyio
+async def test_network_proposal_rejects_invalid_input_without_exposing_exception_text(monkeypatch):
+    monkeypatch.setattr("ghostnode.network.available_lan_ipv4", lambda: ("192.168.1.100",))
+    app = create_app(network_settings=NetworkSettings(LAN_MODE, "192.168.1.100", 44678), dashboard_token="test-token")
+    headers = {"Authorization": "Bearer test-token", "Origin": "http://192.168.1.100:44678"}
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        invalid_json = await client.post("/api/network/proposals",
+                                         headers={**headers, "Content-Type": "application/json"}, content=b"{")
+        wrong_type = await client.post("/api/network/proposals", headers=headers, json=["not", "an", "object"])
+        bad_port = await client.post("/api/network/proposals", headers=headers,
+                                     json={"mode": "localhost", "port": "secret-port-value"})
+        bad_lan = await client.post("/api/network/proposals", headers=headers,
+                                    json={"mode": "localhost_lan", "lan_address": "secret-lan-value"})
+        bad_mode = await client.post("/api/network/proposals", headers=headers, json={"mode": "secret-mode"})
+        localhost_lan = await client.post("/api/network/proposals", headers=headers,
+                                          json={"mode": "localhost", "lan_address": "192.168.1.100"})
+    responses = (invalid_json, wrong_type, bad_port, bad_lan, bad_mode, localhost_lan)
+    assert [response.status_code for response in responses] == [400] * 6
+    assert invalid_json.json() == {"status": "ERROR", "message": "request body must be valid JSON"}
+    assert wrong_type.json() == {"status": "ERROR", "message": "request body must be a JSON object"}
+    assert bad_port.json() == {"status": "ERROR", "message": "dashboard port must be an integer"}
+    assert bad_lan.json() == {"status": "ERROR", "message": "invalid network settings proposal"}
+    assert bad_mode.json() == {"status": "ERROR", "message": "unsupported dashboard network mode"}
+    assert localhost_lan.json() == {"status": "ERROR", "message": "localhost mode cannot configure a LAN address"}
+    for response in responses:
+        message = response.json()["message"]
+        assert "Traceback" not in message
+        assert "secret-" not in message
+        assert "Expecting" not in message
