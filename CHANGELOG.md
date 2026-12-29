@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.4.5
+
+- Give the single-screen mobile Overview a small safety margin
+  (tighter bottom padding and grid gap) so it fits without any
+  scrolling at 390x844 on real data as well as synthetic fixtures.
+- No API, database schema, RPC, or reward-accounting changes.
+
 ## 0.4.4
 
 - Fix Collector and Database rows stuck on "Unknown": the Overview
