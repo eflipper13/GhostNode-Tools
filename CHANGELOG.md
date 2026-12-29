@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.3.20
+
+- Remove the caption lines under Overview KPI values; cards now show
+  only the label and the value.
+- Fit the full Overview on one phone screen without scrolling at
+  390x844: compact KPI cards (68px min-height on phones), hidden section
+  kicker, and tighter health/node tile spacing at <=520px, while keeping
+  44px touch targets, 12px minimum text, and single-line values at
+  360px wide.
+- Document the GitHub workflow (branch, PR, CI, merge, release archive,
+  production deployment, V1-V6 verification, rollback) in
+  `docs/GITHUB_WORKFLOW.md`, linked from `CONTRIBUTING.md`.
+- No API, database schema, RPC, or reward-accounting changes.
+
 ## 0.3.19
 
 - Polish the dashboard with premium dark surfaces: layered gradients,
