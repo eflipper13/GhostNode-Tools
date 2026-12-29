@@ -473,6 +473,7 @@ def test_mobile_layout_uses_full_width_and_visible_api_status(page, dashboard_se
         assert geometry["mobileStatus"]["height"] > 0, geometry
         assert geometry["navItem"]["width"] >= 44, geometry
         assert geometry["navItem"]["height"] >= 44, geometry
+        assert geometry["navItem"]["height"] <= 60, geometry
     expect(page.locator("#api-status-mobile")).to_be_visible()
     expect(page.locator("#api-status-mobile .api-status-text")).to_have_text("API connected")
 
