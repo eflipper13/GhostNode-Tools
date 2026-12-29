@@ -917,14 +917,14 @@
     });
     
     // Auto-refresh
-    let refreshTimer = setInterval(refreshAll, 30000);
+    let refreshTimer = setInterval(refreshAll,30000);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         clearInterval(refreshTimer);
       } else {
         refreshAll();
         clearInterval(refreshTimer);
-        refreshTimer = setInterval(refreshAll, 30000);
+        refreshTimer = setInterval(refreshAll,30000);
       }
     });
     
