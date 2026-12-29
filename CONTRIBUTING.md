@@ -34,6 +34,7 @@ Do not add generated files, databases, mainnet reports, or credentials.
 - `docs/`: installation, security-adjacent guidance, implementation design,
   and historical decisions.
 - `.github/workflows/ci.yml`: CI commands and artifact policy.
+- GitHub workflow, release and production deployment: `docs/GITHUB_WORKFLOW.md`.
 
 ## Targeted testing
 

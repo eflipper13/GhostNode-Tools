@@ -1018,3 +1018,22 @@ def test_mobile_health_and_node_strips_are_two_column_without_wrapping(page, wid
     assert geometry["tabsFit"] is True
     assert geometry["primaryH"] <= 950
     assert geometry["overflowX"] <= 0
+
+
+@pytest.mark.parametrize("width,height", ((390, 844), (360, 640)))
+def test_mobile_overview_has_no_metric_captions_and_stays_compact(page, width, height):
+    wait_for_dashboard(page)
+    page.set_viewport_size({"width": width, "height": height})
+    page.get_by_role("tab", name="Overview").click()
+    expect(page.locator("#user-overview .metric-caption")).to_have_count(0)
+    expect(page.locator("#user-overview .metric")).to_have_count(4)
+    geometry = page.evaluate("""() => ({
+      primaryH: document.querySelector('.overview-primary').getBoundingClientRect().height,
+      overflowX: document.documentElement.scrollWidth - innerWidth,
+      single: [...document.querySelectorAll('#user-overview .metric-value')].every(node =>
+        node.getBoundingClientRect().height <= parseFloat(getComputedStyle(node).lineHeight) * 1.5 &&
+        node.scrollWidth <= node.clientWidth + 1),
+    })""")
+    assert geometry["primaryH"] <= 720
+    assert geometry["single"] is True
+    assert geometry["overflowX"] <= 0
