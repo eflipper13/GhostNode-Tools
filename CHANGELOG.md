@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.3.19
+
+- Polish the dashboard with premium dark surfaces: layered gradients,
+  softer derived borders, depth shadows, and micro-animations on
+  controls and status dots.
+- Make the slow-endpoint browser test timing robust on slower hosts.
+- No API, database schema, RPC, or reward-accounting changes.
+
 ## 0.3.18
 
 - Fix CodeQL findings: the read-only network proposal endpoint now returns
