@@ -552,6 +552,21 @@ def test_system_panel_shows_core_version_and_rounded_sync(page, dashboard_server
     expect(page.locator("#sync-progress")).to_have_text("100%")
 
 
+def test_nav_icons_inherit_text_color_on_desktop_and_mobile(page, dashboard_server):
+    """Inactive nav icons use the muted text color, not default black fill."""
+    wait_for_dashboard(page)
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    sidebar_fill = page.evaluate(
+        "() => getComputedStyle(document.querySelector('.sidebar-nav .nav-item[data-tab=\"staking\"] svg')).fill"
+    )
+    assert sidebar_fill == "rgb(190, 182, 208)", sidebar_fill
+    page.set_viewport_size({"width": 390, "height": 844})
+    bottom_fill = page.evaluate(
+        "() => getComputedStyle(document.querySelector('.bottom-nav-item[data-tab=\"staking\"] svg')).fill"
+    )
+    assert bottom_fill == "rgb(190, 182, 208)", bottom_fill
+
+
 def test_visual_screenshots_all_panels_and_viewports(page, dashboard_server):
     """Capture visual regression screenshots for all panels at all viewports."""
     wait_for_dashboard(page)

@@ -379,6 +379,23 @@ def test_lifecycle_updates_only_immature_and_financial_summary(tmp_path):
     assert refresh_reward_lifecycle(db, 999) == 0
 
 
+def test_financial_summary_last_matured_time_compares_instants(tmp_path):
+    db = IntelligenceDB(tmp_path / "rewards.sqlite3")
+    assert track_reward(db, block(), [entry(confirmations=2)], maturity_depth=100) is RewardStatus.IMMATURE
+    assert refresh_reward_lifecycle(db, 200) == 1
+    assert track_reward(db, block(blockhash="block-2", height=101, coinstake="tx-2"),
+                        [entry(txid="tx-2", blockhash="block-2", confirmations=2)], maturity_depth=100) is RewardStatus.IMMATURE
+    assert refresh_reward_lifecycle(db, 201) == 1
+    db.connection.execute("UPDATE staking_rewards SET event_time='2026-01-01T12:00:00+02:00' WHERE block_hash='block-1'")
+    db.connection.execute("UPDATE staking_rewards SET event_time='2026-01-01T11:00:00+00:00' WHERE block_hash='block-2'")
+    db.connection.commit()
+    summary = financial_summary(db)
+    # 11:00Z is later than 12:00+02:00 (=10:00Z); string comparison picks wrong.
+    # Confirmed accounting is unchanged by the display-only instant comparison.
+    assert summary["last_matured_time"] == "2026-01-01T11:00:00+00:00"
+    assert summary["confirmed"] == 300000000
+
+
 def test_orphaned_reward_never_matures(tmp_path):
     db = IntelligenceDB(tmp_path / "rewards.sqlite3")
     assert track_reward(db, block(), [entry(category="orphaned_stake")], maturity_depth=100) is RewardStatus.ORPHANED
