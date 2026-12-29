@@ -370,3 +370,5 @@ def test_dashboard_mobile_layout_collapses_sidebar_grid_column():
     assert 'id="api-status-mobile"' in template
     assert "min-height:44px" in template
     assert "env(safe-area-inset-bottom" in template
+    assert ".bottom-nav-item svg{width:20px;height:20px}" in template
+    assert "padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))" in template
