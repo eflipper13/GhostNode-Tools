@@ -366,7 +366,7 @@ def test_dashboard_metric_value_never_breaks_inside_a_number():
     assert "container-type:inline-size" in template
     assert "--font-value:clamp(1rem,6.4cqw,1.75rem)" in template
     assert ".metric-unit{font-size:max(12px,.62em)}" in template
-    assert ".metric-caption{font-size:.75rem}" in template
+    assert ".metric-caption" not in template
     assert ".health-label{font-size:.75rem" in template
     assert ".66rem" not in template
 
@@ -428,8 +428,10 @@ def test_dashboard_overview_proportions_layout_rules():
     assert "nodeItem('Block height',groupedNumber(chain.blocks))" in template
     assert "@media(min-width:1680px){:root{--font-section:1.25rem;--font-value:clamp(1rem,7.5cqw,2rem)}" in template
     assert ".metric{min-height:200px;padding:22px 24px}" in template
-    assert ".health-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.health-item{flex-wrap:wrap}" in template
-    assert ".node-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.node-item{flex-wrap:wrap}" in template
+    assert ".health-strip{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:6px;gap:6px}" in template
+    assert ".health-item{flex-wrap:wrap;padding:4px 10px}" in template
+    assert ".node-summary{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:6px;gap:6px}" in template
+    assert ".node-item{flex-wrap:wrap;padding:4px 10px}" in template
 
 
 def test_dashboard_background_refresh_is_silent_and_paused_when_hidden():
