@@ -344,6 +344,23 @@ def test_dashboard_collector_status_reads_nested_payload():
     assert ".status-badge.warn" in template
 
 
+def test_dashboard_reward_progress_and_system_details_are_truthful():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    # Reward progress: Poisson CDF of elapsed time, truthful elapsed label.
+    assert "Math.exp(-elapsedSeconds / Number(expectedTime))" in template
+    assert "`Last reward ${expected(elapsedSeconds)} ago" in template
+    assert "`Since last reward · ${expected(expectedTime)} expected`" not in template
+    # Sync progress rounds to 100% when essentially complete.
+    assert "99.995" in template
+    # Ghost Core version lives under status.data.network.
+    assert "d.status?.data?.network?.version" in template
+    # No decorative green bullets on labels/subtexts/badges; the single
+    # API connection dot remains.
+    for token in ("status-label::before", "metric-sub::before", "status-badge::before", "hero-note::before"):
+        assert token not in template, token
+    assert "api-status-dot" in template
+
+
 def test_dashboard_overview_fits_one_screen():
     template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
     assert "height:100dvh" in template

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -521,6 +522,34 @@ def test_overview_fits_one_screen_without_scrolling(page, dashboard_server, widt
     assert geometry["panelTop"] >= geometry["headerBottom"] - 1, geometry
     if width < 1024:
         assert geometry["panelBottom"] <= geometry["navTop"] + 1, geometry
+
+
+def test_reward_progress_uses_probability_and_elapsed_label(page, dashboard_server):
+    """Progress is the Poisson CDF of elapsed time; label shows real elapsed."""
+    wait_for_dashboard(page)
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    last_reward = datetime.now(timezone.utc) - timedelta(days=5)
+    dashboard_server.state.responses["overview"]["data"]["rewards"]["last_matured_time"] = last_reward.isoformat()
+    dashboard_server.state.snapshot["data"]["staking"]["data"]["expected_time"] = 10 * 86400
+    page.locator("#refresh-btn").click()
+    # 1 - exp(-5/10) = 39.3% -> 39% (the old linear ratio would show 50%).
+    expect(page.locator("#progress-percent")).to_have_text("39%", timeout=7000)
+    expect(page.locator("#progress-labels")).to_contain_text("Last reward 5.0 days")
+    expect(page.locator("#progress-labels")).to_contain_text("avg every 10.0 days")
+
+
+def test_system_panel_shows_core_version_and_rounded_sync(page, dashboard_server):
+    """Core version comes from status.network; near-complete sync rounds to 100%."""
+    wait_for_dashboard(page)
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    blockchain = dashboard_server.state.snapshot["data"]["status"]["data"]["blockchain"]
+    blockchain["verification_progress"] = 0.9999999
+    page.locator("#refresh-btn").click()
+    expect(page.locator("#api-status-text")).to_have_text("API connected", timeout=7000)
+    page.locator(".sidebar-nav .nav-item[data-tab='system']").click()
+    expect(page.locator("#panel-system")).to_be_visible()
+    expect(page.locator("#core-version")).to_have_text("0.99.0-test")
+    expect(page.locator("#sync-progress")).to_have_text("100%")
 
 
 def test_visual_screenshots_all_panels_and_viewports(page, dashboard_server):

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 0.4.7
+
+- Fix the reward progress bar: it now shows the Poisson
+  probability that a reward was due within the elapsed time
+  (1 − exp(−elapsed/expected)) instead of a linear ratio clamped
+  at 100%, and the label shows the real time since the last reward
+  instead of repeating the expected interval.
+- Show Ghost Core version (read from `status.data.network`) instead
+  of `N/A`, and round sync progress to 100% when essentially
+  complete (≥99.995%).
+- Sample host CPU utilization over 1s instead of 0.1s so momentary
+  idle slices no longer show as a flat 0.0%.
+- Remove the decorative green dots from status labels, metric
+  subtexts, and badges; the single API connection indicator remains.
+- No API schema, database, RPC, or reward-accounting changes.
+
 ## 0.4.6
 
 - Shorten the mobile bottom navigation bar (smaller icons and
