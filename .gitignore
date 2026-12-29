@@ -31,3 +31,4 @@ rpcauth
 dist/
 build/
 *.egg-info/
+ghostnode/templates/dashboard.html.v3-backup

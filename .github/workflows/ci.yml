@@ -39,17 +39,17 @@ jobs:
       - name: Install pinned Chromium headless shell
         run: python -m playwright install --with-deps --only-shell chromium
       - name: Run targeted Chromium browser tests
-        run: python -m pytest -q tests/browser/test_dashboard_playwright.py
+        run: python -m pytest -q tests/browser/test_dashboard_playwright.py tests/browser/test_dashboard_v4_playwright.py
       - name: Confirm tab regression is detected
         shell: bash
         run: |
           set +e
-          GNT_QA_INJECT_REGRESSION=remove-tablist python -m pytest -q tests/browser/test_dashboard_playwright.py::test_tabs_and_keyboard_navigation > "$RUNNER_TEMP/playwright-regression.log" 2>&1
+          GNT_QA_INJECT_REGRESSION=remove-sidebar python -m pytest -q tests/browser/test_dashboard_v4_playwright.py::test_sidebar_navigation_visible_on_desktop > "$RUNNER_TEMP/playwright-regression.log" 2>&1
           result=$?
           set -e
           if [ "$result" -eq 0 ]; then
             cat "$RUNNER_TEMP/playwright-regression.log"
-            echo 'The deliberate tablist regression was not detected.'
+            echo 'The deliberate missing-sidebar regression was not detected.'
             exit 1
           fi
           if ! grep -q '1 failed' "$RUNNER_TEMP/playwright-regression.log"; then
@@ -57,7 +57,7 @@ jobs:
             echo 'The regression probe failed for an unexpected reason.'
             exit 1
           fi
-          echo 'The browser assertion rejected the deliberate missing-tablist regression as expected.'
+          echo 'The browser assertion rejected the deliberate missing-sidebar regression as expected.'
       - name: Run full application test suite outside the Playwright event loop
         run: GNT_QA_SKIP_BROWSER=1 python -m pytest -q
       - run: python -m compileall -q ghostnode scripts

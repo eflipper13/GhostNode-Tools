@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 0.4.0
+
+- Complete dashboard redesign with modern sidebar navigation for desktop and bottom navigation for mobile.
+- New layout: hero panel with staking status and reward progress bar, metric cards with icons, system status table.
+- Four dedicated panels: Overview, Staking (configuration, probabilities, reward summary), History (performance, reward history table), System (blockchain, network, host, service diagnostics).
+- Progress bar for expected reward time (purple-to-green gradient).
+- API status badge with connection indicator in sidebar (desktop) and header (mobile).
+- Responsive breakpoints: Full HD (sidebar + 2-column grid), Desktop (sidebar + adaptive), Tablet/Mobile (bottom nav + single column).
+- Dark purple theme with neon-green accents, glassmorphism effects, hover animations.
+- Auto-refresh with visibility-aware pausing (pauses when tab is hidden).
+- All intelligence API endpoints integrated for real-time data.
+- Breaking UI change: tab-based navigation replaced with sidebar/bottom-nav.
+
 ## 0.3.20
 
 - Remove the caption lines under Overview KPI values; cards now show

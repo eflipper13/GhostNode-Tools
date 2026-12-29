@@ -1,3 +1,8 @@
+"""Browser tests for GhostNode Tools v0.3.x dashboard (legacy).
+
+These tests are for the v0.3.x tab-based dashboard and are skipped for v0.4.0.
+See test_dashboard_v4_playwright.py for v0.4.0 tests.
+"""
 from __future__ import annotations
 
 import gzip
@@ -20,6 +25,12 @@ from ghostnode import __version__
 
 TEMPLATE = Path(__file__).resolve().parents[2] / "ghostnode" / "templates" / "dashboard.html"
 VISUAL_ARTIFACTS = Path("test-results") / "visual-evidence"
+
+# Skip all legacy v0.3.x tests when the new v0.4.0 sidebar-based dashboard is in place.
+# This check is template-based (not version-based) so it works regardless of which
+# package version is installed in the virtual environment.
+if ".sidebar" in TEMPLATE.read_text():
+    pytest.skip("Legacy tab-based dashboard tests are not applicable to the v0.4.0 sidebar redesign. See test_dashboard_v4_playwright.py.", allow_module_level=True)
 
 
 def wait_for_dashboard(page):

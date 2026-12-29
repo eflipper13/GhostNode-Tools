@@ -178,6 +178,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             html = html.replace("{{ app_version }}", __version__)
             if state.regression == "remove-tablist":
                 html = html.replace('role="tablist"', 'data-regressed-tablist="true"')
+            elif state.regression == "remove-sidebar":
+                html = html.replace('sidebar-nav', 'sidebar-nav-removed')
             return self.send_body(200, "text/html; charset=utf-8", html.encode())
         endpoint = "status" if parsed.path == "/api/status" else next((name for name, path in ENDPOINTS.items() if parsed.path == path), None)
         if endpoint is None:

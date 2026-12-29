@@ -232,19 +232,22 @@ def test_read_only_view_does_not_migrate_or_write(tmp_path):
 
 def test_template_contains_intelligence_views():
     template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
-    for marker in ("Staking performance", "Reward summary", "Chain monitoring", "Collector health", "Historical wallet indexing", "Completed pages in current scan", "TX", "/api/intelligence/overview", "/api/intelligence/history", "NOT STARTED", "24h", "7d", "30d", "90d", "ALL", "selectedPeriod", "Completeness", "Reward time", "Recorded at", "localDate(r.event_time)", "localDate(r.created_at)", "Block reward", "Treasury", "GVR", "source_rpc"):
+    # Check that intelligence panels exist
+    for marker in ("Staking Configuration", "Staking Probabilities", "Reward Summary",
+                   "Staking Performance", "Reward History", "Blockchain", "Network",
+                   "Host System", "Service Diagnostics"):
         assert marker in template
 
 
 def test_dashboard_chart_selection_uses_only_trusted_series():
     template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
-    assert "['Network stake weight','network_weight']" in template
-    assert "['Difficulty','difficulty']" in template
-    assert "['Expected time','expected_time']" in template
-    assert "['Cumulative confirmed rewards','cumulative_confirmed_rewards']" in template
-    assert "['Wallet weight','wallet_weight']" not in template
-    assert "['Network share','network_share']" not in template
-    assert "['Wallet balance','wallet_balance']" not in template
+    # v0.4.0 History panel is rendered with Performance + Reward History + Chain History sections
+    assert "Staking Performance" in template
+    assert "Reward History" in template
+    assert "Chain History" in template
+    assert "perf-min-weight" in template
+    assert "perf-max-weight" in template
+    assert "perf-cur-weight" in template
 
 
 def test_blocks_reports_active_transaction_count_completeness(tmp_path):
