@@ -400,12 +400,17 @@ def refresh_reward_lifecycle(db: IntelligenceDB, current_height: int,
     return changed
 
 
-def financial_summary(db: IntelligenceDB, wallet_name: str = "ghostmain") -> dict[str, int]:
-    """Aggregate only wallet rewards with verified lifecycle status."""
+def financial_summary(db: IntelligenceDB, wallet_name: str = "ghostmain") -> dict[str, Any]:
+    """Aggregate only wallet rewards with verified lifecycle status.
+
+    Also returns ``last_matured_time`` (the event_time of the most recent
+    MATURED + COMPLETE reward) so the dashboard can render a reward progress
+    bar relative to the expected reward time.
+    """
     rows = db.connection.execute(
-        "SELECT status,data_completeness,wallet_reward_atomic FROM staking_rewards WHERE wallet_name=?", (wallet_name,)
+        "SELECT status,data_completeness,wallet_reward_atomic,event_time FROM staking_rewards WHERE wallet_name=?", (wallet_name,)
     ).fetchall()
-    summary = {"confirmed": 0, "pending": 0, "orphaned": 0, "spent": 0, "unverified": 0}
+    summary: dict[str, Any] = {"confirmed": 0, "pending": 0, "orphaned": 0, "spent": 0, "unverified": 0, "last_matured_time": None}
     for row in rows:
         amount = row["wallet_reward_atomic"]
         if not isinstance(amount, int) or amount < 0:
@@ -414,6 +419,9 @@ def financial_summary(db: IntelligenceDB, wallet_name: str = "ghostmain") -> dic
         complete = row["data_completeness"] == DataCompleteness.COMPLETE.value
         if status == "MATURED" and complete and amount > 0:
             summary["confirmed"] += amount
+            event_time = row["event_time"] if "event_time" in row.keys() else None
+            if event_time and (summary["last_matured_time"] is None or str(event_time) > str(summary["last_matured_time"])):
+                summary["last_matured_time"] = event_time
         elif status == "IMMATURE":
             summary["pending"] += amount
         elif status == "ORPHANED":

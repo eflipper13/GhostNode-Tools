@@ -375,7 +375,7 @@ def test_lifecycle_updates_only_immature_and_financial_summary(tmp_path):
     assert track_reward(db, block(), [entry(confirmations=2)], maturity_depth=100) is RewardStatus.IMMATURE
     assert refresh_reward_lifecycle(db, 199) == 0
     assert refresh_reward_lifecycle(db, 200) == 1
-    assert financial_summary(db) == {"confirmed": 150000000, "pending": 0, "orphaned": 0, "spent": 0, "unverified": 0}
+    assert financial_summary(db) == {"confirmed": 150000000, "pending": 0, "orphaned": 0, "spent": 0, "unverified": 0, "last_matured_time": None}
     assert refresh_reward_lifecycle(db, 999) == 0
 
 

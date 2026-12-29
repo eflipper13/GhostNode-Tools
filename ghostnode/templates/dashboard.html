@@ -213,8 +213,8 @@
                     <div class="progress-fill" id="reward-progress" style="width:72%"></div>
                   </div>
                   <div class="progress-labels">
-                    <span>Progress to reward</span>
-                    <span class="progress-percent" id="progress-percent">72%</span>
+                    <span id="progress-labels">Progress to next reward</span>
+                    <span class="progress-percent" id="progress-percent">0%</span>
                   </div>
                 </div>
               </div>
@@ -357,6 +357,36 @@
               </div>
             </div>
             
+            <!-- Wallet Snapshot -->
+            <div class="status-panel">
+              <div class="status-header">
+                <h2>Wallet</h2>
+                <div class="status-badge" id="wallet-readiness">Ready</div>
+              </div>
+              <div class="status-list">
+                <div class="status-row">
+                  <div class="status-label">Name</div>
+                  <div class="status-value" id="wallet-name">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Total Balance</div>
+                  <div class="status-value" id="wallet-balance">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Loaded</div>
+                  <div class="status-value" id="wallet-loaded">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Encryption</div>
+                  <div class="status-value" id="wallet-encryption">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Readiness</div>
+                  <div class="status-value" id="wallet-readiness-value">N/A</div>
+                </div>
+              </div>
+            </div>
+            
             <!-- Reward Summary -->
             <div class="panel-full status-panel">
               <div class="status-header">
@@ -367,18 +397,32 @@
                 <div class="metric-card">
                   <div class="metric-label">Confirmed</div>
                   <div class="metric-value" id="reward-confirmed">N/A</div>
+                  <div class="metric-sub">MATURED + COMPLETE</div>
                 </div>
                 <div class="metric-card">
                   <div class="metric-label">Pending</div>
                   <div class="metric-value" id="reward-pending">N/A</div>
+                  <div class="metric-sub">IMMATURE</div>
                 </div>
                 <div class="metric-card">
                   <div class="metric-label">Orphaned</div>
                   <div class="metric-value" id="reward-orphaned">N/A</div>
+                  <div class="metric-sub">Chain reorg</div>
                 </div>
                 <div class="metric-card">
                   <div class="metric-label">Spent</div>
                   <div class="metric-value" id="reward-spent">N/A</div>
+                  <div class="metric-sub">Moved from wallet</div>
+                </div>
+                <div class="metric-card">
+                  <div class="metric-label">Unverified</div>
+                  <div class="metric-value" id="reward-unverified">N/A</div>
+                  <div class="metric-sub">Incomplete evidence</div>
+                </div>
+                <div class="metric-card">
+                  <div class="metric-label">Last Reward</div>
+                  <div class="metric-value" id="reward-last">N/A</div>
+                  <div class="metric-sub" id="reward-last-ago">—</div>
                 </div>
               </div>
             </div>
@@ -407,11 +451,18 @@
                   <div class="status-label">Data Source</div>
                   <div class="status-value">SQLite staking_snapshots</div>
                 </div>
-              </div>
-              <div style="margin-top:24px;padding:40px;text-align:center;color:var(--muted);border:2px dashed var(--border-soft);border-radius:var(--radius-md)">
-                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin:0 auto 12px;display:block"><path d="M3 3v18h18M7 14l4-4 4 4 5-5"/></svg>
-                <p style="font-size:.9rem">Historical charts will appear here when data is available</p>
-                <p style="font-size:.75rem;margin-top:8px">Network stake weight, difficulty, expected time, and cumulative rewards</p>
+                <div class="status-row">
+                  <div class="status-label">Min Weight</div>
+                  <div class="status-value" id="perf-min-weight">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Max Weight</div>
+                  <div class="status-value" id="perf-max-weight">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Current Weight</div>
+                  <div class="status-value" id="perf-cur-weight">N/A</div>
+                </div>
               </div>
             </div>
             
@@ -427,12 +478,38 @@
                     <tr style="border-bottom:1px solid var(--border-soft);text-align:left">
                       <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Reward Time</th>
                       <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Wallet Reward</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Block Reward</th>
                       <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Status</th>
                       <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Completeness</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Source</th>
                     </tr>
                   </thead>
                   <tbody id="reward-history-body">
-                    <tr><td colspan="4" style="padding:24px;text-align:center;color:var(--muted)">Loading reward history...</td></tr>
+                    <tr><td colspan="6" style="padding:24px;text-align:center;color:var(--muted)">Loading reward history...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            
+            <!-- Chain History -->
+            <div class="panel-full status-panel">
+              <div class="status-header">
+                <h2>Chain History</h2>
+                <div class="status-badge" id="chain-history-status">OK</div>
+              </div>
+              <div id="chain-history-table" style="margin-top:16px;overflow-x:auto">
+                <table style="width:100%;border-collapse:collapse;font-size:.85rem">
+                  <thead>
+                    <tr style="border-bottom:1px solid var(--border-soft);text-align:left">
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Height</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Time</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Hash</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Active</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">TX</th>
+                    </tr>
+                  </thead>
+                  <tbody id="chain-history-body">
+                    <tr><td colspan="5" style="padding:24px;text-align:center;color:var(--muted)">Loading chain history...</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -567,6 +644,40 @@
                 </div>
               </div>
             </div>
+            
+            <!-- Collector Health -->
+            <div class="panel-full status-panel">
+              <div class="status-header">
+                <h2>Collector Health</h2>
+                <div class="status-badge" id="collector-health-status">OK</div>
+              </div>
+              <div class="status-list">
+                <div class="status-row">
+                  <div class="status-label">Status</div>
+                  <div class="status-value" id="collector-health-status-value">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Last Run</div>
+                  <div class="status-value" id="collector-last-run">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Last Success</div>
+                  <div class="status-value" id="collector-last-success">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Last Scanned Height</div>
+                  <div class="status-value" id="collector-last-height">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Database Size</div>
+                  <div class="status-value" id="collector-db-size">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">SQLite Integrity</div>
+                  <div class="status-value" id="collector-sqlite">N/A</div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -664,11 +775,13 @@
       const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
       return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
     };
+    const bytes = value => { if (value === null || value === undefined) return 'N/A'; const units=['B','KB','MB','GB','TB']; let n=value,u=0; while(n>=1024&&u<units.length-1){n/=1024;u++;} return `${n.toFixed(u?1:0)} ${units[u]}`; };
     
     // Update Staking Panel
     function updateStaking(snapshot) {
       const d = snapshot.data || {};
       const staking = d.staking?.data || {};
+      const wallet = d.wallet?.data || {};
       const overview = endpointStates.overview.data?.data?.rewards || {};
       
       // Staking config
@@ -678,6 +791,14 @@
       document.getElementById('staking-difficulty').textContent = staking.difficulty ? groupedNumber(staking.difficulty, 2) : 'N/A';
       document.getElementById('year-reward').textContent = staking.percent_year_reward ? `${staking.percent_year_reward}% (not guaranteed APY)` : 'N/A';
       document.getElementById('min-stake-depth').textContent = staking.minstakeabledepth || 'N/A';
+      
+      // Wallet snapshot
+      document.getElementById('wallet-readiness').textContent = wallet.readiness || 'Unknown';
+      document.getElementById('wallet-name').textContent = wallet.wallet_name || 'N/A';
+      document.getElementById('wallet-balance').innerHTML = wallet.total_balance_atomic ? atomicGhost(wallet.total_balance_atomic).replace(' GHOST', '') + '<span class="unit" style="font-size:.7em">GHOST</span>' : 'N/A';
+      document.getElementById('wallet-loaded').textContent = wallet.loaded === true ? 'Yes' : wallet.loaded === false ? 'No' : 'N/A';
+      document.getElementById('wallet-encryption').textContent = wallet.encryption || 'N/A';
+      document.getElementById('wallet-readiness-value').textContent = wallet.readiness || 'N/A';
       
       // Probabilities
       const intelligence = staking.intelligence || {};
@@ -691,33 +812,74 @@
       document.getElementById('reward-pending').innerHTML = overview.pending !== undefined ? atomicGhost(overview.pending).replace(' GHOST', '') + '<span class="unit" style="font-size:.7em">GHOST</span>' : 'N/A';
       document.getElementById('reward-orphaned').innerHTML = overview.orphaned !== undefined ? atomicGhost(overview.orphaned).replace(' GHOST', '') + '<span class="unit" style="font-size:.7em">GHOST</span>' : 'N/A';
       document.getElementById('reward-spent').innerHTML = overview.spent !== undefined ? atomicGhost(overview.spent).replace(' GHOST', '') + '<span class="unit" style="font-size:.7em">GHOST</span>' : 'N/A';
+      document.getElementById('reward-unverified').innerHTML = overview.unverified !== undefined ? atomicGhost(overview.unverified).replace(' GHOST', '') + '<span class="unit" style="font-size:.7em">GHOST</span>' : 'N/A';
+      
+      const lastMatured = overview.last_matured_time;
+      document.getElementById('reward-last').textContent = lastMatured ? localDate(lastMatured) : 'N/A';
+      if (lastMatured) {
+        const ago = Math.floor((Date.now() - new Date(lastMatured).getTime()) / 60000);
+        document.getElementById('reward-last-ago').textContent = ago < 60 ? `${ago}m ago` : ago < 1440 ? `${Math.floor(ago/60)}h ago` : `${Math.floor(ago/1440)}d ago`;
+      } else {
+        document.getElementById('reward-last-ago').textContent = '—';
+      }
     }
     
     // Update History Panel
     function updateHistory(snapshot) {
       const rewards = endpointStates.rewards.data?.data || [];
       const performance = endpointStates.performance.data?.data || [];
+      const blocks = endpointStates.blocks.data?.data || [];
       
       // Performance
       document.getElementById('snapshots-count').textContent = performance.length;
       document.getElementById('performance-status').textContent = performance.length > 0 ? 'OK' : 'No data';
       
-      // Reward history table
+      // Extract min/max/current wallet_weight from performance series
+      const perfOverview = endpointStates.overview.data?.data?.staking;
+      if (perfOverview) {
+        const weights = performance.map(p => p.wallet_weight).filter(w => w != null);
+        if (weights.length) {
+          document.getElementById('perf-min-weight').textContent = atomicGhost(Math.min(...weights));
+          document.getElementById('perf-max-weight').textContent = atomicGhost(Math.max(...weights));
+          document.getElementById('perf-cur-weight').textContent = atomicGhost(perfOverview.wallet_weight || weights[weights.length-1]);
+        }
+      }
+      
+      // Reward history table (extended with block reward and source)
       const tbody = document.getElementById('reward-history-body');
       if (rewards.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" style="padding:24px;text-align:center;color:var(--muted)">No reward history available</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--muted)">No reward history available</td></tr>';
       } else {
-        tbody.innerHTML = rewards.slice(0, 10).map(r => `
+        tbody.innerHTML = rewards.slice(0, 20).map(r => `
           <tr style="border-bottom:1px solid var(--border-soft)">
             <td style="padding:12px 8px;font-family:var(--mono);font-size:.8rem">${localDate(r.event_time)}</td>
             <td style="padding:12px 8px;font-family:var(--mono);font-weight:600">${atomicGhost(r.wallet_reward_atomic)}</td>
+            <td style="padding:12px 8px;font-family:var(--mono)">${atomicGhost(r.block_reward_atomic)}</td>
             <td style="padding:12px 8px"><span style="display:inline-flex;padding:4px 10px;border-radius:999px;font-size:.7rem;font-weight:600;background:${r.status === 'MATURED' ? 'rgba(182,255,0,.15)' : 'rgba(242,195,107,.15)'};color:${r.status === 'MATURED' ? 'var(--mint)' : 'var(--amber)'}">${r.status || 'UNKNOWN'}</span></td>
             <td style="padding:12px 8px;font-size:.8rem;color:var(--muted)">${r.data_completeness || 'UNKNOWN'}</td>
+            <td style="padding:12px 8px;font-size:.75rem;color:var(--muted);font-family:var(--mono)">${r.source_rpc || '—'}</td>
           </tr>
         `).join('');
       }
       
       document.getElementById('reward-history-status').textContent = rewards.length > 0 ? 'OK' : 'No data';
+      
+      // Chain history table
+      const chainTbody = document.getElementById('chain-history-body');
+      if (blocks.length === 0) {
+        chainTbody.innerHTML = '<tr><td colspan="5" style="padding:24px;text-align:center;color:var(--muted)">No chain history available</td></tr>';
+      } else {
+        chainTbody.innerHTML = blocks.slice(0, 20).map(b => `
+          <tr style="border-bottom:1px solid var(--border-soft)">
+            <td style="padding:12px 8px;font-family:var(--mono)">${b.height}</td>
+            <td style="padding:12px 8px;font-family:var(--mono);font-size:.8rem">${b.block_time_display || '—'}</td>
+            <td style="padding:12px 8px;font-family:var(--mono);font-size:.75rem;color:var(--muted)">${(b.hash || '').slice(0, 16)}…</td>
+            <td style="padding:12px 8px"><span style="display:inline-flex;padding:4px 10px;border-radius:999px;font-size:.7rem;font-weight:600;background:rgba(182,255,0,.15);color:var(--mint)">${b.active_label || 'ACTIVE'}</span></td>
+            <td style="padding:12px 8px;font-family:var(--mono)">${b.tx_count_display ?? '—'}</td>
+          </tr>
+        `).join('');
+      }
+      document.getElementById('chain-history-status').textContent = blocks.length > 0 ? 'OK' : 'No data';
     }
     
     // Update System Panel
@@ -767,6 +929,17 @@
       document.getElementById('service-name').textContent = service.service || 'ghost-core.service';
       document.getElementById('service-active').textContent = service.activeState || 'N/A';
       document.getElementById('service-substate').textContent = service.subState || 'N/A';
+      
+      // Collector health
+      const collector = endpointStates.collector.data?.data || {};
+      const run = collector.last_run || {};
+      document.getElementById('collector-health-status-value').textContent = run.status || 'N/A';
+      document.getElementById('collector-last-run').textContent = run.finished_at ? localDate(run.finished_at) : 'N/A';
+      document.getElementById('collector-last-success').textContent = collector.last_successful_run?.finished_at ? localDate(collector.last_successful_run.finished_at) : 'N/A';
+      document.getElementById('collector-last-height').textContent = collector.chain_state?.last_scanned_height || 'N/A';
+      document.getElementById('collector-db-size').textContent = collector.database_bytes != null ? bytes(collector.database_bytes) : 'N/A';
+      document.getElementById('collector-sqlite').textContent = collector.sqlite_integrity || 'N/A';
+      document.getElementById('collector-health-status').textContent = run.status === 'SUCCESS' ? 'OK' : (run.status || 'N/A');
     }
     
     // Update Overview Panel
@@ -795,10 +968,18 @@
       const expectedTime = staking.expected_time;
       document.getElementById('expected-time').textContent = expected(expectedTime);
       
-      // Progress bar (placeholder - needs last_reward_time from backend)
-      const progress = 72;
-      document.getElementById('reward-progress').style.width = `${progress}%`;
-      document.getElementById('progress-percent').textContent = `${progress}%`;
+      // Progress bar: % of expected_time elapsed since last MATURED+COMPLETE reward.
+      // Falls back to a neutral 0% when either value is unavailable.
+      const lastMaturedTime = overview.last_matured_time;
+      let progressPct = 0;
+      if (lastMaturedTime && expectedTime && Number.isFinite(Number(expectedTime)) && Number(expectedTime) > 0) {
+        const elapsed = ((Date.now() - new Date(lastMaturedTime).getTime()) / 1000);
+        progressPct = Math.max(0, Math.min(100, Math.round((elapsed / Number(expectedTime)) * 100)));
+      }
+      document.getElementById('reward-progress').style.width = `${progressPct}%`;
+      document.getElementById('progress-percent').textContent = `${progressPct}%`;
+      const progressLabels = document.getElementById('progress-labels');
+      if (progressLabels) progressLabels.textContent = lastMaturedTime ? `Since last reward · ${expected(expectedTime)} expected` : 'Progress to next reward';
       
       // Staking weight
       const weight = staking.wallet_weight;
