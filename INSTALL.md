@@ -29,10 +29,14 @@ export PIP_CONFIG_FILE=/dev/null
 .venv/bin/python -m pip install --no-cache-dir \
   --index-url https://pypi.org/simple \
   --require-hashes -r requirements.lock
-.venv/bin/python -m pip install --no-build-isolation --no-deps -e .
+.venv/bin/python -m pip install --no-build-isolation --no-deps .
 .venv/bin/python -m pip check
+.venv/bin/python scripts/check_venv_entrypoints.py .venv
+.venv/bin/ghostnode --version
 .venv/bin/python -m pytest -q
 ```
+
+For production deployments, install from the **downloaded, checksum-verified release archive**, not an editable checkout. The commands above illustrate a non-editable source install from a reviewed commit; follow [the production release workflow](docs/GITHUB_WORKFLOW.md) for the full artifact and rollback gates. Never move a created virtual environment to another path.
 
 The longer [installation and operations guide](docs/INSTALLATION.md) covers
 private configuration, direct LAN dashboard access, systemd templates,
