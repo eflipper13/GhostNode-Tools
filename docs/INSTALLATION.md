@@ -64,12 +64,15 @@ export PIP_CONFIG_FILE=/dev/null
 .venv/bin/python -m pip install --no-cache-dir \
   --index-url https://pypi.org/simple \
   --require-hashes -r requirements.lock
-.venv/bin/python -m pip install --no-build-isolation --no-deps -e .
+.venv/bin/python -m pip install --no-build-isolation --no-deps .
 .venv/bin/python -m pip check
+.venv/bin/python scripts/check_venv_entrypoints.py .venv
 .venv/bin/python -m pytest -q
 .venv/bin/python -m compileall -q ghostnode scripts
 ./.venv/bin/ghostnode --version
 ```
+
+These commands describe a fresh, **non-editable** install from a reviewed source checkout. For actual production release deployments, follow [the release workflow](GITHUB_WORKFLOW.md): download the published source archive and `SHA256SUMS`, verify checksums, and install the verified archive unpacked outside the checkout. Do not use `pip install -e .` for production or move an existing `.venv` after installation.
 
 The explicit index and disabled pip configuration prevent inherited
 `PIP_EXTRA_INDEX_URL` or Raspberry Pi package-index settings from silently
