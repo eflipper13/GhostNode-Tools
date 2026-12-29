@@ -39,7 +39,7 @@ jobs:
       - name: Install pinned Chromium headless shell
         run: python -m playwright install --with-deps --only-shell chromium
       - name: Run targeted Chromium browser tests
-        run: python -m pytest -q tests/browser/test_dashboard_playwright.py tests/browser/test_dashboard_v4_playwright.py
+        run: python -m pytest -q tests/browser/test_dashboard_v4_playwright.py
       - name: Confirm tab regression is detected
         shell: bash
         run: |

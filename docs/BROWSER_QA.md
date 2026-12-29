@@ -24,7 +24,7 @@ python -m pip install -r requirements.lock
 python -m pip install -e . --no-deps
 python -m pip install --require-hashes -r requirements-browser.lock
 PLAYWRIGHT_BROWSERS_PATH="$PWD/.playwright-browsers" python -m playwright install --with-deps --only-shell chromium
-PLAYWRIGHT_BROWSERS_PATH="$PWD/.playwright-browsers" python -m pytest -q tests/browser/test_dashboard_playwright.py
+PLAYWRIGHT_BROWSERS_PATH="$PWD/.playwright-browsers" python -m pytest -q tests/browser/test_dashboard_v4_playwright.py
 GNT_QA_SKIP_BROWSER=1 python -m pytest -q
 ```
 
