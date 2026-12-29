@@ -291,6 +291,7 @@ def test_dashboard_metric_value_guards_single_line():
     assert metric_value_rule is not None
     assert "overflow-wrap:anywhere" not in metric_value_rule.group(1)
     assert ".metric-card{" in template
+    assert ".unit{font-size:max(12px,.6em)" in template
 
 
 def test_dashboard_no_text_below_12px():

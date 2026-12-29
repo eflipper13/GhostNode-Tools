@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.4.1
+
+- Fix long Overview values overflowing or wrapping on phones: cap the
+  hero expected-time value at 14px and metric values at 13px on narrow
+  screens, and never render unit labels below 12px.
+- No API, database schema, RPC, or reward-accounting changes.
+
 ## 0.4.0
 
 - Complete dashboard redesign with modern sidebar navigation for desktop and bottom navigation for mobile.
