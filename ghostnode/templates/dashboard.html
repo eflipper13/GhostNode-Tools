@@ -43,7 +43,7 @@
     .header-left{display:flex;flex-direction:column;gap:4px}
     .header-title{display:flex;align-items:baseline;gap:12px}
     .header-title h1{font-size:1.5rem;font-weight:700;letter-spacing:-.02em}
-    .header-version{display:inline-flex;align-items:center;border:1px solid var(--purple);border-radius:999px;padding:2px 8px;color:var(--purple-text);font:600 .7rem var(--mono);white-space:nowrap}
+    .header-version{display:inline-flex;align-items:center;border:1px solid var(--purple);border-radius:999px;padding:2px 8px;color:var(--purple-text);font:600 .75rem var(--mono);white-space:nowrap}
     .header-meta{font-size:.8rem;color:var(--muted)}
     .refresh-btn{display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font:600 .85rem var(--font-sans);cursor:pointer;transition:all 200ms ease}
     .refresh-btn:hover{background:var(--raised);border-color:var(--purple);transform:translateY(-1px)}
@@ -79,7 +79,7 @@
     .metric-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md)}
     .metric-icon{position:absolute;top:16px;right:16px;width:24px;height:24px;opacity:.5}
     .metric-icon svg{width:100%;height:100%;fill:var(--purple)}
-    .metric-label{font:600 .7rem var(--font-sans);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:8px}
+    .metric-label{font:600 .75rem var(--font-sans);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:8px}
     .metric-value{font:700 var(--font-value) var(--font-sans);letter-spacing:-.02em;margin-bottom:4px}
     .metric-value .unit{font-size:.6em;color:var(--muted);font-weight:500;margin-left:4px}
     .metric-sub{font-size:.75rem;color:var(--muted);display:flex;align-items:center;gap:6px}
@@ -103,7 +103,7 @@
     /* Bottom Nav (Mobile) */
     .bottom-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:var(--bg-sidebar);border-top:1px solid rgba(181,154,255,.1);padding:8px 0;z-index:100}
     .bottom-nav-items{display:flex;justify-content:space-around}
-    .bottom-nav-item{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 16px;background:transparent;border:none;color:var(--muted);font-size:.65rem;cursor:pointer;transition:color 200ms}
+    .bottom-nav-item{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 16px;background:transparent;border:none;color:var(--muted);font-size:.75rem;cursor:pointer;transition:color 200ms}
     .bottom-nav-item.active{color:var(--purple)}
     .bottom-nav-item svg{width:24px;height:24px}
     
@@ -120,6 +120,11 @@
       .content{padding:20px}
       .panels-grid{grid-template-columns:1fr}
       .hero-panel{grid-template-columns:1fr}
+    }
+    @media(max-width:1100px){
+      .metric-card{container-type:inline-size}
+      .metric-value{font-size:clamp(1.25rem,4cqw,2rem)}
+      #expected-time{font-size:20px}
     }
     @media(max-width:640px){
       .main-header{flex-direction:column;align-items:flex-start;gap:12px}
@@ -150,8 +155,8 @@
         </div>
       </div>
       
-      <nav class="sidebar-nav">
-        <button class="nav-item active" data-tab="overview">
+      <nav class="sidebar-nav" aria-label="Dashboard views">
+        <button class="nav-item active" data-tab="overview" aria-current="page">
           <svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
           <span>Overview</span>
         </button>
@@ -172,7 +177,7 @@
       <div class="sidebar-status">
         <div class="api-status ok" id="api-status">
           <span class="api-status-dot"></span>
-          <span id="api-status-text">API connected</span>
+          <span id="api-status-text" role="status" aria-live="polite">API connected</span>
           <span id="api-latency"></span>
         </div>
       </div>
@@ -476,12 +481,12 @@
                 <table style="width:100%;border-collapse:collapse;font-size:.85rem">
                   <thead>
                     <tr style="border-bottom:1px solid var(--border-soft);text-align:left">
-                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Reward Time</th>
-                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Wallet Reward</th>
-                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Block Reward</th>
-                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Status</th>
-                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Completeness</th>
-                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Source</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Reward Time</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Wallet Reward</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Block Reward</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Status</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Completeness</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Source</th>
                     </tr>
                   </thead>
                   <tbody id="reward-history-body">
@@ -501,11 +506,11 @@
                 <table style="width:100%;border-collapse:collapse;font-size:.85rem">
                   <thead>
                     <tr style="border-bottom:1px solid var(--border-soft);text-align:left">
-                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Height</th>
-                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Time</th>
-                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Hash</th>
-                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Active</th>
-                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">TX</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Height</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Time</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Hash</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Active</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">TX</th>
                     </tr>
                   </thead>
                   <tbody id="chain-history-body">
@@ -685,9 +690,9 @@
   </div>
   
   <!-- Mobile Bottom Navigation -->
-  <nav class="bottom-nav">
+  <nav class="bottom-nav" aria-label="Dashboard views">
     <div class="bottom-nav-items">
-      <button class="bottom-nav-item active" data-tab="overview">
+      <button class="bottom-nav-item active" data-tab="overview" aria-current="page">
         <svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
         <span>Overview</span>
       </button>
@@ -728,7 +733,11 @@
     const panels = document.querySelectorAll('.tab-panel');
     
     function switchTab(tabName) {
-      navItems.forEach(item => item.classList.toggle('active', item.dataset.tab === tabName));
+      navItems.forEach(item => {
+        const isActive = item.dataset.tab === tabName;
+        item.classList.toggle('active', isActive);
+        if (isActive) item.setAttribute('aria-current', 'page'); else item.removeAttribute('aria-current');
+      });
       panels.forEach(panel => panel.classList.toggle('active', panel.dataset.panel === tabName));
     }
     
@@ -855,7 +864,7 @@
             <td style="padding:12px 8px;font-family:var(--mono);font-size:.8rem">${localDate(r.event_time)}</td>
             <td style="padding:12px 8px;font-family:var(--mono);font-weight:600">${atomicGhost(r.wallet_reward_atomic)}</td>
             <td style="padding:12px 8px;font-family:var(--mono)">${atomicGhost(r.block_reward_atomic)}</td>
-            <td style="padding:12px 8px"><span style="display:inline-flex;padding:4px 10px;border-radius:999px;font-size:.7rem;font-weight:600;background:${r.status === 'MATURED' ? 'rgba(182,255,0,.15)' : 'rgba(242,195,107,.15)'};color:${r.status === 'MATURED' ? 'var(--mint)' : 'var(--amber)'}">${r.status || 'UNKNOWN'}</span></td>
+            <td style="padding:12px 8px"><span style="display:inline-flex;padding:4px 10px;border-radius:999px;font-size:.75rem;font-weight:600;background:${r.status === 'MATURED' ? 'rgba(182,255,0,.15)' : 'rgba(242,195,107,.15)'};color:${r.status === 'MATURED' ? 'var(--mint)' : 'var(--amber)'}">${r.status || 'UNKNOWN'}</span></td>
             <td style="padding:12px 8px;font-size:.8rem;color:var(--muted)">${r.data_completeness || 'UNKNOWN'}</td>
             <td style="padding:12px 8px;font-size:.75rem;color:var(--muted);font-family:var(--mono)">${r.source_rpc || '—'}</td>
           </tr>
@@ -874,7 +883,7 @@
             <td style="padding:12px 8px;font-family:var(--mono)">${b.height}</td>
             <td style="padding:12px 8px;font-family:var(--mono);font-size:.8rem">${b.block_time_display || '—'}</td>
             <td style="padding:12px 8px;font-family:var(--mono);font-size:.75rem;color:var(--muted)">${(b.hash || '').slice(0, 16)}…</td>
-            <td style="padding:12px 8px"><span style="display:inline-flex;padding:4px 10px;border-radius:999px;font-size:.7rem;font-weight:600;background:rgba(182,255,0,.15);color:var(--mint)">${b.active_label || 'ACTIVE'}</span></td>
+            <td style="padding:12px 8px"><span style="display:inline-flex;padding:4px 10px;border-radius:999px;font-size:.75rem;font-weight:600;background:rgba(182,255,0,.15);color:var(--mint)">${b.active_label || 'ACTIVE'}</span></td>
             <td style="padding:12px 8px;font-family:var(--mono)">${b.tx_count_display ?? '—'}</td>
           </tr>
         `).join('');
@@ -1065,11 +1074,13 @@
         const payload = await fetchJson(endpointPaths[name]());
         endpointStates[name] = {phase: 'OK', data: payload, successfulAt: new Date().toISOString()};
       } catch (_) {
-        endpointStates[name] = {phase: 'UNAVAILABLE', data: null, successfulAt: null};
+        const previous = endpointStates[name];
+        endpointStates[name] = previous.data ? {phase: 'STALE', data: previous.data, successfulAt: previous.successfulAt} : {phase: 'UNAVAILABLE', data: null, successfulAt: null};
       }
     }
     
     async function refreshAll() {
+      if (document.hidden) return;
       refreshBtn.disabled = true;
       
       // Fetch status
@@ -1087,25 +1098,34 @@
       
       // Update UI
       updateOverview(currentSnapshot);
+      const degraded = Object.values(endpointStates).filter(s => s.phase === 'STALE' || s.phase === 'UNAVAILABLE');
+      if (degraded.length) {
+        const statusText = document.getElementById('api-status-text');
+        const statusBox = document.getElementById('api-status');
+        if (statusText) statusText.textContent = degraded.some(s => s.phase === 'STALE') ? 'Stale data' : 'Partial data';
+        if (statusBox) statusBox.className = 'api-status error';
+      }
       refreshBtn.disabled = false;
     }
     
     // Refresh button
     const refreshBtn = document.getElementById('refresh-btn');
-    refreshBtn.addEventListener('click', () => {
-      if (refreshPromise) return;
+    function refreshData() {
+      if (refreshPromise) return refreshPromise;
       refreshPromise = refreshAll().finally(() => { refreshPromise = null; });
-    });
+      return refreshPromise;
+    }
+    refreshBtn.addEventListener('click', () => { refreshData(); });
     
     // Auto-refresh
-    let refreshTimer = setInterval(refreshAll,30000);
+    let refreshTimer = setInterval(refreshData,30000);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         clearInterval(refreshTimer);
       } else {
-        refreshAll();
+        refreshData();
         clearInterval(refreshTimer);
-        refreshTimer = setInterval(refreshAll,30000);
+        refreshTimer = setInterval(refreshData,30000);
       }
     });
     
