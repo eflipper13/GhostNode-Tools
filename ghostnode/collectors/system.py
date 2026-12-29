@@ -34,7 +34,7 @@ def collect_system() -> Result:
             },
             "cpu": {
                 "cores": psutil.cpu_count(logical=True),
-                "usage_percent": psutil.cpu_percent(interval=0.1),
+                "usage_percent": psutil.cpu_percent(interval=1.0),
             },
             "memory": {
                 "total": _bytes(memory.total),

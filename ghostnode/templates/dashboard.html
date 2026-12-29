@@ -67,7 +67,6 @@
     .hero-value{font:700 2rem var(--font-sans);letter-spacing:-.02em}
     .hero-value.mint{color:var(--mint);text-shadow:0 0 20px rgba(182,255,0,.3)}
     .hero-note{font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:6px}
-    .hero-note::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--mint)}
     
     /* Progress Bar */
     .progress-container{margin-top:16px}
@@ -86,23 +85,19 @@
     .metric-value{font:700 var(--font-value) var(--font-sans);letter-spacing:-.02em;margin-bottom:4px}
     .metric-value .unit{font-size:max(12px,.6em);color:var(--muted);font-weight:500;margin-left:4px}
     .metric-sub{font-size:.75rem;color:var(--muted);display:flex;align-items:center;gap:6px}
-    .metric-sub::before{content:'';width:4px;height:4px;border-radius:50%;background:var(--mint)}
     
     /* System Status Panel */
     .status-panel{background:var(--panel);border-radius:var(--radius-lg);padding:24px;border:1px solid var(--border-soft)}
     .status-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px}
     .status-header h2{font:600 .8rem var(--font-sans);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0;min-width:0}
     .status-badge{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:6px 12px;border-radius:999px;font:600 .75rem var(--font-sans);background:rgba(182,255,0,.1);color:var(--mint);border:1px solid rgba(182,255,0,.3)}
-    .status-badge::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--mint)}
     .status-badge.warn{background:rgba(242,195,107,.12);color:var(--amber);border-color:rgba(242,195,107,.35)}
-    .status-badge.warn::before{background:var(--amber)}
     .panel-title{display:inline-flex;align-items:center;gap:8px}
     .panel-title svg{width:16px;height:16px;flex:none;color:var(--purple)}
     .status-list{display:flex;flex-direction:column;gap:12px}
     .status-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--border-soft)}
     .status-row:last-child{border-bottom:none}
     .status-label{display:flex;align-items:center;gap:12px;min-width:0;font-size:.9rem;color:var(--text)}
-    .status-label::before{content:'';width:8px;height:8px;flex:none;border-radius:50%;background:var(--mint);box-shadow:0 0 8px rgba(182,255,0,.4)}
     .status-value{font:500 .9rem var(--font-sans);color:var(--muted);display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0;text-align:right;overflow-wrap:anywhere}
     .status-value .mini-progress{width:60px;height:4px;background:rgba(113,101,139,.2);border-radius:2px;overflow:hidden}
     .status-value .mini-progress-fill{height:100%;background:linear-gradient(90deg,var(--purple),var(--mint));border-radius:2px}
@@ -954,9 +949,10 @@
       document.getElementById('chain-name').textContent = blockchain.chain || 'N/A';
       document.getElementById('chain-height').textContent = groupedNumber(blockchain.blocks);
       document.getElementById('chain-headers').textContent = groupedNumber(blockchain.headers);
-      document.getElementById('sync-progress').textContent = blockchain.verification_progress ? `${(blockchain.verification_progress * 100).toFixed(4)}%` : 'N/A';
+      const syncPct = blockchain.verification_progress != null ? blockchain.verification_progress * 100 : null;
+      document.getElementById('sync-progress').textContent = syncPct == null ? 'N/A' : (syncPct >= 99.995 ? '100%' : `${syncPct.toFixed(2)}%`);
       document.getElementById('ibd-status').textContent = blockchain.initial_block_download ? 'Yes' : 'No';
-      document.getElementById('core-version').textContent = network.version || 'N/A';
+      document.getElementById('core-version').textContent = d.status?.data?.network?.version || network.version || 'N/A';
       
       // Network
       const connections = network.connections || {};
@@ -1028,18 +1024,25 @@
       const expectedTime = staking.expected_time;
       document.getElementById('expected-time').textContent = expected(expectedTime);
       
-      // Progress bar: % of expected_time elapsed since last MATURED+COMPLETE reward.
-      // Falls back to a neutral 0% when either value is unavailable.
+      // Progress bar: Poisson probability that a reward was due within
+      // the time elapsed since the last MATURED+COMPLETE reward, using
+      // expected_time as the mean interval. Falls back to 0%.
       const lastMaturedTime = overview.last_matured_time;
+      const elapsedSeconds = lastMaturedTime ? (Date.now() - new Date(lastMaturedTime).getTime()) / 1000 : 0;
       let progressPct = 0;
-      if (lastMaturedTime && expectedTime && Number.isFinite(Number(expectedTime)) && Number(expectedTime) > 0) {
-        const elapsed = ((Date.now() - new Date(lastMaturedTime).getTime()) / 1000);
-        progressPct = Math.max(0, Math.min(100, Math.round((elapsed / Number(expectedTime)) * 100)));
+      if (elapsedSeconds > 0 && expectedTime && Number.isFinite(Number(expectedTime)) && Number(expectedTime) > 0) {
+        progressPct = Math.round((1 - Math.exp(-elapsedSeconds / Number(expectedTime))) * 100);
       }
       document.getElementById('reward-progress').style.width = `${progressPct}%`;
       document.getElementById('progress-percent').textContent = `${progressPct}%`;
       const progressLabels = document.getElementById('progress-labels');
-      if (progressLabels) progressLabels.textContent = lastMaturedTime ? `Since last reward · ${expected(expectedTime)} expected` : 'Progress to next reward';
+      if (progressLabels) {
+        if (lastMaturedTime && elapsedSeconds > 0) {
+          progressLabels.textContent = expectedTime ? `Last reward ${expected(elapsedSeconds)} ago · avg every ${expected(expectedTime)}` : `Last reward ${expected(elapsedSeconds)} ago`;
+        } else {
+          progressLabels.textContent = 'Progress to next reward';
+        }
+      }
       
       // Staking weight
       const weight = staking.wallet_weight;
