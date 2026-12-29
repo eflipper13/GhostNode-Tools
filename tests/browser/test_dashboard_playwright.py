@@ -24,12 +24,12 @@ from ghostnode import __version__
 
 
 TEMPLATE = Path(__file__).resolve().parents[2] / "ghostnode" / "templates" / "dashboard.html"
-VISUAL_ARTIFACTS = Path("test-results") / "visual-evidence"
 
-
-# Skip all tests in this file for v0.4.0+
-if __version__ >= "0.4.0":
-    pytest.skip("Legacy dashboard tests not applicable to v0.4.0+", allow_module_level=True)
+# Skip all legacy v0.3.x tests when the new v0.4.0 sidebar-based dashboard is in place.
+# This check is template-based (not version-based) so it works regardless of which
+# package version is installed in the virtual environment.
+if ".sidebar" in TEMPLATE.read_text():
+    pytest.skip("Legacy tab-based dashboard tests are not applicable to the v0.4.0 sidebar redesign. See test_dashboard_v4_playwright.py.", allow_module_level=True)
 
 
 def wait_for_dashboard(page):
