@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.4.6
+
+- Shorten the mobile bottom navigation bar (smaller icons and
+  padding, about 56px tall while keeping 44px touch targets) so it
+  no longer covers the bottom of the Overview panel; the content
+  bottom clearance matches the new bar height.
+- No API, database schema, RPC, or reward-accounting changes.
+
 ## 0.4.5
 
 - Give the single-screen mobile Overview a small safety margin
