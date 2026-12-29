@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 0.4.3
+
+- Fix phone layout: collapse the 240px sidebar grid column below
+  1024px (content previously occupied only the left ~250px), keep the
+  API status visible in the header on mobile, and ensure 44px touch
+  targets with safe-area padding on the bottom navigation.
+- Accessibility: visible `:focus-visible` outlines, labelled region
+  panels, no infinite or replayed animations, and transitions limited
+  to background, border, color, and transform.
+- Escape endpoint strings interpolated into the reward and chain
+  history tables so they render as text, never markup.
+- Migrate key legacy browser assertions (contrast, stale-on-failure,
+  silent refresh, favicon, atomic amounts) to the v4 suite and delete
+  the legacy browser module.
+- No API, database schema, RPC, or reward-accounting changes.
+
 ## 0.4.2
 
 - Fix unit labels rendered below 12px on some panels: generated GHOST

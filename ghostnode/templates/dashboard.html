@@ -23,7 +23,8 @@
     
     /* Navigation */
     .sidebar-nav{flex:1;display:flex;flex-direction:column;gap:4px;padding:0 12px}
-    .nav-item{display:flex;align-items:center;gap:12px;padding:12px 16px;background:transparent;border:none;color:var(--muted);font:500 .9rem var(--font-sans);cursor:pointer;border-radius:var(--radius-sm);transition:all 200ms ease;text-align:left;width:100%}
+    .nav-item{display:flex;align-items:center;gap:12px;padding:12px 16px;background:transparent;border:none;color:var(--muted);font:500 .9rem var(--font-sans);cursor:pointer;border-radius:var(--radius-sm);transition:background-color 200ms ease,border-color 200ms ease,color 200ms ease;text-align:left;width:100%}
+    .nav-item:focus-visible,.bottom-nav-item:focus-visible,.refresh-btn:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--purple);outline-offset:3px}
     .nav-item:hover{background:rgba(181,154,255,.08);color:var(--text)}
     .nav-item.active{background:rgba(181,154,255,.15);color:var(--text);border-left:3px solid var(--purple);padding-left:13px}
     .nav-item svg{width:20px;height:20px;flex:none;opacity:.7}
@@ -38,23 +39,25 @@
     .api-status.error .api-status-dot{background:var(--red);box-shadow:0 0 8px rgba(233,133,142,.4)}
     
     /* Main Content */
-    .main-content{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+    .main-content{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+    .header-status{display:none}
     .main-header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:20px 32px;border-bottom:1px solid rgba(181,154,255,.1)}
     .header-left{display:flex;flex-direction:column;gap:4px}
     .header-title{display:flex;align-items:baseline;gap:12px}
     .header-title h1{font-size:1.5rem;font-weight:700;letter-spacing:-.02em}
     .header-version{display:inline-flex;align-items:center;border:1px solid var(--purple);border-radius:999px;padding:2px 8px;color:var(--purple-text);font:600 .75rem var(--mono);white-space:nowrap}
     .header-meta{font-size:.8rem;color:var(--muted)}
-    .refresh-btn{display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font:600 .85rem var(--font-sans);cursor:pointer;transition:all 200ms ease}
+    .refresh-btn{display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font:600 .85rem var(--font-sans);cursor:pointer;transition:background-color 200ms ease,border-color 200ms ease,color 200ms ease,transform 200ms ease}
     .refresh-btn:hover{background:var(--raised);border-color:var(--purple);transform:translateY(-1px)}
     .refresh-btn:disabled{opacity:.5;cursor:wait;transform:none}
     .refresh-btn svg{width:16px;height:16px}
     
     /* Content Area */
-    .content{flex:1;overflow-y:auto;padding:24px 32px;scroll-behavior:smooth}
+    .content{flex:1;overflow-y:auto;overflow-x:hidden;padding:24px 32px;scroll-behavior:smooth}
     
     /* Panels Grid */
-    .panels-grid{display:grid;gap:20px;grid-template-columns:repeat(2,1fr)}
+    .panels-grid{display:grid;gap:20px;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .panels-grid>*,.hero-panel>*{min-width:0}
     .panel-full{grid-column:1/-1}
     
     /* Hero Panel */
@@ -87,23 +90,23 @@
     
     /* System Status Panel */
     .status-panel{background:var(--panel);border-radius:var(--radius-lg);padding:24px;border:1px solid var(--border-soft)}
-    .status-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
-    .status-header h2{font:600 .8rem var(--font-sans);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0}
-    .status-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font:600 .75rem var(--font-sans);background:rgba(182,255,0,.1);color:var(--mint);border:1px solid rgba(182,255,0,.3)}
+    .status-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+    .status-header h2{font:600 .8rem var(--font-sans);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0;min-width:0}
+    .status-badge{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:6px 12px;border-radius:999px;font:600 .75rem var(--font-sans);background:rgba(182,255,0,.1);color:var(--mint);border:1px solid rgba(182,255,0,.3)}
     .status-badge::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--mint)}
     .status-list{display:flex;flex-direction:column;gap:12px}
-    .status-row{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--border-soft)}
+    .status-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--border-soft)}
     .status-row:last-child{border-bottom:none}
-    .status-label{display:flex;align-items:center;gap:12px;font-size:.9rem;color:var(--text)}
-    .status-label::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--mint);box-shadow:0 0 8px rgba(182,255,0,.4)}
-    .status-value{font:500 .9rem var(--font-sans);color:var(--muted);display:flex;align-items:center;gap:12px}
+    .status-label{display:flex;align-items:center;gap:12px;min-width:0;font-size:.9rem;color:var(--text)}
+    .status-label::before{content:'';width:8px;height:8px;flex:none;border-radius:50%;background:var(--mint);box-shadow:0 0 8px rgba(182,255,0,.4)}
+    .status-value{font:500 .9rem var(--font-sans);color:var(--muted);display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0;text-align:right;overflow-wrap:anywhere}
     .status-value .mini-progress{width:60px;height:4px;background:rgba(113,101,139,.2);border-radius:2px;overflow:hidden}
     .status-value .mini-progress-fill{height:100%;background:linear-gradient(90deg,var(--purple),var(--mint));border-radius:2px}
     
     /* Bottom Nav (Mobile) */
-    .bottom-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:var(--bg-sidebar);border-top:1px solid rgba(181,154,255,.1);padding:8px 0;z-index:100}
+    .bottom-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:var(--bg-sidebar);border-top:1px solid rgba(181,154,255,.1);padding:8px 4px calc(8px + env(safe-area-inset-bottom,0px));z-index:100}
     .bottom-nav-items{display:flex;justify-content:space-around}
-    .bottom-nav-item{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 16px;background:transparent;border:none;color:var(--muted);font-size:.75rem;cursor:pointer;transition:color 200ms}
+    .bottom-nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:44px;min-height:44px;gap:4px;padding:8px 16px;background:transparent;border:none;color:var(--muted);font-size:.75rem;cursor:pointer;transition:color 200ms}
     .bottom-nav-item.active{color:var(--purple)}
     .bottom-nav-item svg{width:24px;height:24px}
     
@@ -113,13 +116,15 @@
     
     /* Responsive */
     @media(max-width:1023px){
+      .app-layout{grid-template-columns:minmax(0,1fr)}
       .sidebar{display:none}
       .bottom-nav{display:block}
-      .main-content{padding-bottom:70px}
+      .main-content{padding-bottom:calc(70px + env(safe-area-inset-bottom,0px))}
       .main-header{padding:16px 20px}
+      .header-status{display:inline-flex}
       .content{padding:20px}
-      .panels-grid{grid-template-columns:1fr}
-      .hero-panel{grid-template-columns:1fr}
+      .panels-grid{grid-template-columns:minmax(0,1fr)}
+      .hero-panel{grid-template-columns:minmax(0,1fr)}
     }
     @media(max-width:1100px){
       .metric-card{container-type:inline-size}
@@ -127,15 +132,18 @@
       #expected-time{font-size:20px}
     }
     @media(max-width:640px){
-      .main-header{flex-direction:column;align-items:flex-start;gap:12px}
+      .main-header{flex-direction:column;align-items:flex-start;gap:12px;padding:14px 16px}
+      .header-title{flex-wrap:wrap}
+      .header-title h1{font-size:1.25rem}
       .refresh-btn{width:100%;justify-content:center}
+      .content{padding:16px}
+      .hero-panel{padding:16px;gap:16px}
+      .status-panel{padding:16px}
+      .metric-card{padding:16px}
       #expected-time{font-size:14px}
       .metric-value{font-size:13px}
     }
-    
-    /* Animations */
-    @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-    .tab-panel.active{animation:fadeIn 300ms ease}
+    .history-table{min-width:560px}
     
     /* Reduced motion */
     @media(prefers-reduced-motion:reduce){
@@ -179,7 +187,7 @@
       <div class="sidebar-status">
         <div class="api-status ok" id="api-status">
           <span class="api-status-dot"></span>
-          <span id="api-status-text" role="status" aria-live="polite">API connected</span>
+          <span id="api-status-text" class="api-status-text" role="status" aria-live="polite">API connected</span>
           <span id="api-latency"></span>
         </div>
       </div>
@@ -194,6 +202,10 @@
             <span class="header-version">v{{ app_version }}</span>
           </div>
           <div class="header-meta" id="header-meta">Last successful status · {{ snapshot.updated_at }}</div>
+          <div class="header-status api-status ok" id="api-status-mobile">
+            <span class="api-status-dot"></span>
+            <span class="api-status-text" role="status" aria-live="polite">API connected</span>
+          </div>
         </div>
         <button class="refresh-btn" id="refresh-btn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2v6h-6M3 12a9 9 0 0115-6.7L21 8"/></svg>
@@ -203,7 +215,7 @@
       
       <div class="content">
         <!-- Overview Panel -->
-        <div id="panel-overview" class="tab-panel active" data-panel="overview">
+        <div id="panel-overview" class="tab-panel active" data-panel="overview" role="region" aria-label="Overview">
           <div class="panels-grid">
             <!-- Hero Panel -->
             <div class="panel-full hero-panel">
@@ -306,7 +318,7 @@
         </div>
         
         <!-- Staking Panel -->
-        <div id="panel-staking" class="tab-panel" data-panel="staking">
+        <div id="panel-staking" class="tab-panel" data-panel="staking" role="region" aria-label="Staking">
           <div class="panels-grid">
             <!-- Staking Details -->
             <div class="status-panel">
@@ -437,7 +449,7 @@
         </div>
         
         <!-- History Panel -->
-        <div id="panel-history" class="tab-panel" data-panel="history">
+        <div id="panel-history" class="tab-panel" data-panel="history" role="region" aria-label="History">
           <div class="panels-grid">
             <!-- Staking Performance -->
             <div class="panel-full status-panel">
@@ -480,7 +492,7 @@
                 <div class="status-badge" id="reward-history-status">OK</div>
               </div>
               <div id="reward-history-table" style="margin-top:16px;overflow-x:auto">
-                <table style="width:100%;border-collapse:collapse;font-size:.85rem">
+                <table class="history-table" style="width:100%;border-collapse:collapse;font-size:.85rem">
                   <thead>
                     <tr style="border-bottom:1px solid var(--border-soft);text-align:left">
                       <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Reward Time</th>
@@ -505,7 +517,7 @@
                 <div class="status-badge" id="chain-history-status">OK</div>
               </div>
               <div id="chain-history-table" style="margin-top:16px;overflow-x:auto">
-                <table style="width:100%;border-collapse:collapse;font-size:.85rem">
+                <table class="history-table" style="width:100%;border-collapse:collapse;font-size:.85rem">
                   <thead>
                     <tr style="border-bottom:1px solid var(--border-soft);text-align:left">
                       <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Height</th>
@@ -525,7 +537,7 @@
         </div>
         
         <!-- System Panel -->
-        <div id="panel-system" class="tab-panel" data-panel="system">
+        <div id="panel-system" class="tab-panel" data-panel="system" role="region" aria-label="System">
           <div class="panels-grid">
             <!-- Blockchain Info -->
             <div class="status-panel">
@@ -747,6 +759,7 @@
     
     // Formatters
     const text = (value, fallback = 'N/A') => value === null || value === undefined || value === '' ? fallback : String(value);
+    const escHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
     const groupedNumber = (value, decimals = 0) => {
       if (value === null || value === undefined || value === '') return 'N/A';
       const num = Number(value);
@@ -866,9 +879,9 @@
             <td style="padding:12px 8px;font-family:var(--mono);font-size:.8rem">${localDate(r.event_time)}</td>
             <td style="padding:12px 8px;font-family:var(--mono);font-weight:600">${atomicGhost(r.wallet_reward_atomic)}</td>
             <td style="padding:12px 8px;font-family:var(--mono)">${atomicGhost(r.block_reward_atomic)}</td>
-            <td style="padding:12px 8px"><span style="display:inline-flex;padding:4px 10px;border-radius:999px;font-size:.75rem;font-weight:600;background:${r.status === 'MATURED' ? 'rgba(182,255,0,.15)' : 'rgba(242,195,107,.15)'};color:${r.status === 'MATURED' ? 'var(--mint)' : 'var(--amber)'}">${r.status || 'UNKNOWN'}</span></td>
-            <td style="padding:12px 8px;font-size:.8rem;color:var(--muted)">${r.data_completeness || 'UNKNOWN'}</td>
-            <td style="padding:12px 8px;font-size:.75rem;color:var(--muted);font-family:var(--mono)">${r.source_rpc || '—'}</td>
+            <td style="padding:12px 8px"><span style="display:inline-flex;padding:4px 10px;border-radius:999px;font-size:.75rem;font-weight:600;background:${r.status === 'MATURED' ? 'rgba(182,255,0,.15)' : 'rgba(242,195,107,.15)'};color:${r.status === 'MATURED' ? 'var(--mint)' : 'var(--amber)'}">${escHtml(r.status || 'UNKNOWN')}</span></td>
+            <td style="padding:12px 8px;font-size:.8rem;color:var(--muted)">${escHtml(r.data_completeness || 'UNKNOWN')}</td>
+            <td style="padding:12px 8px;font-size:.75rem;color:var(--muted);font-family:var(--mono)">${escHtml(r.source_rpc || '—')}</td>
           </tr>
         `).join('');
       }
@@ -882,11 +895,11 @@
       } else {
         chainTbody.innerHTML = blocks.slice(0, 20).map(b => `
           <tr style="border-bottom:1px solid var(--border-soft)">
-            <td style="padding:12px 8px;font-family:var(--mono)">${b.height}</td>
-            <td style="padding:12px 8px;font-family:var(--mono);font-size:.8rem">${b.block_time_display || '—'}</td>
-            <td style="padding:12px 8px;font-family:var(--mono);font-size:.75rem;color:var(--muted)">${(b.hash || '').slice(0, 16)}…</td>
-            <td style="padding:12px 8px"><span style="display:inline-flex;padding:4px 10px;border-radius:999px;font-size:.75rem;font-weight:600;background:rgba(182,255,0,.15);color:var(--mint)">${b.active_label || 'ACTIVE'}</span></td>
-            <td style="padding:12px 8px;font-family:var(--mono)">${b.tx_count_display ?? '—'}</td>
+            <td style="padding:12px 8px;font-family:var(--mono)">${escHtml(b.height)}</td>
+            <td style="padding:12px 8px;font-family:var(--mono);font-size:.8rem">${escHtml(b.block_time_display || '—')}</td>
+            <td style="padding:12px 8px;font-family:var(--mono);font-size:.75rem;color:var(--muted)">${escHtml((b.hash || '').slice(0, 16))}…</td>
+            <td style="padding:12px 8px"><span style="display:inline-flex;padding:4px 10px;border-radius:999px;font-size:.75rem;font-weight:600;background:rgba(182,255,0,.15);color:var(--mint)">${escHtml(b.active_label || 'ACTIVE')}</span></td>
+            <td style="padding:12px 8px;font-family:var(--mono)">${escHtml(b.tx_count_display ?? '—')}</td>
           </tr>
         `).join('');
       }
@@ -1040,15 +1053,16 @@
       document.getElementById('header-meta').textContent = `Last successful status · ${localDate(statusSuccessfulAt || snapshot.updated_at)}`;
       
       // API status
-      const apiStatus = document.getElementById('api-status');
       const apiLatency = document.getElementById('api-latency');
-      if (statusPhase === 'OK') {
-        apiStatus.className = 'api-status ok';
-        apiLatency.textContent = '';
-      } else {
-        apiStatus.className = 'api-status error';
-        apiLatency.textContent = '· reconnecting';
-      }
+      const apiOk = statusPhase === 'OK';
+      document.querySelectorAll('.api-status').forEach(el => {
+        el.classList.toggle('ok', apiOk);
+        el.classList.toggle('error', !apiOk);
+      });
+      document.querySelectorAll('.api-status-text').forEach(el => {
+        el.textContent = apiOk ? 'API connected' : (statusPhase === 'STALE' ? 'Stale data' : 'Partial data');
+      });
+      if (apiLatency) apiLatency.textContent = apiOk ? '' : '· reconnecting';
       
       // Update all panels
       updateStaking(snapshot);
@@ -1102,10 +1116,8 @@
       updateOverview(currentSnapshot);
       const degraded = Object.values(endpointStates).filter(s => s.phase === 'STALE' || s.phase === 'UNAVAILABLE');
       if (degraded.length) {
-        const statusText = document.getElementById('api-status-text');
-        const statusBox = document.getElementById('api-status');
-        if (statusText) statusText.textContent = degraded.some(s => s.phase === 'STALE') ? 'Stale data' : 'Partial data';
-        if (statusBox) statusBox.className = 'api-status error';
+        document.querySelectorAll('.api-status-text').forEach(el => { el.textContent = degraded.some(s => s.phase === 'STALE') ? 'Stale data' : 'Partial data'; });
+        document.querySelectorAll('.api-status').forEach(el => { el.classList.remove('ok'); el.classList.add('error'); });
       }
       refreshBtn.disabled = false;
     }

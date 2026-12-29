@@ -268,6 +268,215 @@ def test_long_metric_values_stay_on_one_line_at_390(page, dashboard_server):
         assert row["scrollWidth"] <= row["clientWidth"] + 1, rows
 
 
+CONTRAST_SCRIPT = """() => {
+  const parseColor = color => {
+    const values = color.match(/[0-9.]+/g).map(Number);
+    return {r: values[0], g: values[1], b: values[2], a: values.length > 3 ? values[3] : 1};
+  };
+  const luminance = ({r, g, b}) => {
+    const channel = value => {
+      const scaled = value / 255;
+      return scaled <= 0.04045 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  };
+  const effectiveBackground = element => {
+    const layers = [];
+    for (let node = element; node; node = node.parentElement) {
+      const color = parseColor(getComputedStyle(node).backgroundColor);
+      layers.push(color);
+      if (color.a >= 1) break;
+    }
+    let base = layers[layers.length - 1];
+    if (base.a < 1) base = {r: 7, g: 8, b: 16, a: 1};
+    let result = {r: base.r, g: base.g, b: base.b};
+    for (let index = layers.length - 2; index >= 0; index -= 1) {
+      const layer = layers[index];
+      result = {
+        r: layer.r * layer.a + result.r * (1 - layer.a),
+        g: layer.g * layer.a + result.g * (1 - layer.a),
+        b: layer.b * layer.a + result.b * (1 - layer.a),
+      };
+    }
+    return result;
+  };
+  const violations = [];
+  for (const element of document.querySelectorAll('body *')) {
+    const rect = element.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) continue;
+    const style = getComputedStyle(element);
+    if (style.visibility === 'hidden' || style.display === 'none') continue;
+    const hasText = [...element.childNodes].some(node => node.nodeType === 3 && node.textContent.trim());
+    if (!hasText) continue;
+    const foreground = luminance(parseColor(style.color));
+    const background = luminance(effectiveBackground(element));
+    const ratio = (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+    const fontSize = parseFloat(style.fontSize);
+    const fontWeight = parseInt(style.fontWeight, 10) || 400;
+    const isLargeText = fontSize >= 24 || (fontSize >= 18.66 && fontWeight >= 700);
+    const threshold = isLargeText ? 3 : 4.5;
+    if (ratio < threshold) {
+      violations.push({
+        text: element.textContent.trim().slice(0, 40),
+        ratio: Number(ratio.toFixed(2)),
+        threshold,
+        fontSize,
+      });
+    }
+  }
+  return violations;
+}"""
+
+
+def test_all_visible_text_meets_wcag_aa_contrast(page, dashboard_server):
+    """Every visible text element meets WCAG AA (4.5:1, 3:1 for large text)."""
+    wait_for_dashboard(page)
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    for panel in ("overview", "staking", "history", "system"):
+        page.locator(f".sidebar-nav .nav-item[data-tab='{panel}']").click()
+        expect(page.locator(f"#panel-{panel}")).to_be_visible()
+        violations = page.evaluate(CONTRAST_SCRIPT)
+        assert violations == [], f"{panel}: {violations[:5]}"
+
+
+def test_endpoint_failure_keeps_stale_rewards_and_marks_status(page, dashboard_server):
+    """A failed rewards request keeps the last data and shows 'Stale data'."""
+    wait_for_dashboard(page)
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    page.locator(".sidebar-nav .nav-item[data-tab='history']").click()
+    rows = page.locator("#reward-history-body tr")
+    expect(rows.first).to_be_visible()
+    before = rows.first.inner_text()
+    assert "MATURED" in before
+    dashboard_server.state.failures.add("rewards")
+    page.locator("#refresh-btn").click()
+    expect(page.locator("#api-status-text")).to_have_text("Stale data", timeout=7000)
+    expect(rows.first).to_contain_text("MATURED")
+    assert rows.first.inner_text() == before
+
+
+def test_silent_refresh_never_shows_loading_text(page, dashboard_server):
+    """During a slow refresh the status stays calm: no LOADING text appears."""
+    wait_for_dashboard(page)
+    dashboard_server.state.delays["rewards"] = 1.5
+    dashboard_server.state.delays["overview"] = 1.5
+    page.locator("#refresh-btn").click()
+    page.wait_for_timeout(400)
+    assert page.locator("#refresh-btn").is_disabled()
+    assert "LOADING" not in page.locator("body").inner_text()
+    expect(page.locator("#api-status-text")).to_have_text("API connected", timeout=7000)
+    expect(page.locator("#refresh-btn")).not_to_be_disabled(timeout=7000)
+    assert "LOADING" not in page.locator("body").inner_text()
+
+
+def test_favicon_link_serves_and_reward_amounts_are_atomic(page, dashboard_server):
+    """The favicon link resolves and reward amounts keep atomic GHOST precision."""
+    wait_for_dashboard(page)
+    link = page.locator('link[rel="icon"]')
+    expect(link).to_have_count(1)
+    href = link.get_attribute("href")
+    assert href and "favicon" in href
+    response = page.request.get(dashboard_server.url + href)
+    assert response.status == 200
+    page.locator(".sidebar-nav .nav-item[data-tab='history']").click()
+    expect(page.locator("#reward-history-body tr").first).to_contain_text("0,00000001 GHOST")
+
+
+def test_reward_and_chain_tables_escape_hostile_strings(page, dashboard_server):
+    """Hostile endpoint strings render as text, never as markup."""
+    wait_for_dashboard(page)
+    rewards = dashboard_server.state.responses["rewards"]["data"]
+    rewards[0]["source_rpc"] = '<img src="x" onerror="alert(1)">'
+    rewards[0]["status"] = "<script>alert(2)</script>"
+    blocks = dashboard_server.state.responses["blocks"]["data"]
+    blocks[0]["hash"] = '<svg onload="alert(3)">abcdef'
+    blocks[0]["active_label"] = "<b>ACTIVE</b>"
+    page.locator("#refresh-btn").click()
+    page.locator(".sidebar-nav .nav-item[data-tab='history']").click()
+    reward_row = page.locator("#reward-history-body tr").first
+    expect(reward_row).to_contain_text('<img src="x" onerror="alert(1)">')
+    expect(reward_row).to_contain_text("<script>alert(2)</script>")
+    assert page.locator("#reward-history-body img").count() == 0
+    assert page.locator("#reward-history-body script").count() == 0
+    chain_row = page.locator("#chain-history-body tr").first
+    expect(chain_row).to_contain_text('<svg onload="ale')
+    expect(chain_row).to_contain_text("<b>ACTIVE</b>")
+    assert page.locator("#chain-history-body svg").count() == 0
+    assert page.locator("#chain-history-body b").count() == 0
+
+
+def test_panels_are_labelled_regions_and_keyboard_focus_is_visible(page, dashboard_server):
+    """Panels expose region labels and keyboard focus shows a clear outline."""
+    wait_for_dashboard(page)
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    panels = page.evaluate("""() => [...document.querySelectorAll('.tab-panel')].map(panel => ({
+      role: panel.getAttribute('role'),
+      label: panel.getAttribute('aria-label'),
+    }))""")
+    assert panels == [
+        {"role": "region", "label": "Overview"},
+        {"role": "region", "label": "Staking"},
+        {"role": "region", "label": "History"},
+        {"role": "region", "label": "System"},
+    ]
+    page.keyboard.press("Tab")
+    focused = page.evaluate("""() => {
+      const active = document.activeElement;
+      const style = getComputedStyle(active);
+      return {className: String(active.className), outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth};
+    }""")
+    assert "nav-item" in focused["className"], focused
+    assert focused["outlineStyle"] not in ("none", "hidden"), focused
+    assert float(focused["outlineWidth"].removesuffix("px")) >= 2, focused
+
+
+def test_no_infinite_animations_after_tab_switch(page, dashboard_server):
+    """No element animates infinitely and panels do not replay a fade-in."""
+    wait_for_dashboard(page)
+    page.locator(".sidebar-nav .nav-item[data-tab='staking']").click()
+    expect(page.locator("#panel-staking")).to_be_visible()
+    infinite = page.evaluate("""() => [...document.querySelectorAll('body *')]
+      .filter(element => getComputedStyle(element).animationIterationCount.split(',').includes('infinite'))
+      .map(element => typeof element.className === 'string' && element.className ? element.className : element.tagName)""")
+    assert infinite == []
+    animation_name = page.evaluate("() => getComputedStyle(document.querySelector('#panel-staking')).animationName")
+    assert animation_name == "none"
+
+
+def test_mobile_layout_uses_full_width_and_visible_api_status(page, dashboard_server):
+    """At phone widths the layout is single-column full width with visible status."""
+    wait_for_dashboard(page)
+    for width, height in ((390, 844), (360, 640)):
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_timeout(300)
+        geometry = page.evaluate("""() => {
+          const rect = selector => {
+            const box = document.querySelector(selector).getBoundingClientRect();
+            return {left: box.left, right: box.right, width: box.width, height: box.height};
+          };
+          return {
+            docOverflow: document.documentElement.scrollWidth - innerWidth,
+            main: rect('.main-content'),
+            header: rect('.main-header'),
+            firstPanel: rect('.panels-grid > *'),
+            title: rect('.header-title h1'),
+            mobileStatus: rect('#api-status-mobile'),
+            navItem: rect('.bottom-nav-item'),
+          };
+        }""")
+        assert geometry["docOverflow"] <= 0, geometry
+        assert geometry["main"]["width"] == width, geometry
+        assert geometry["header"]["width"] >= width - 1, geometry
+        assert geometry["firstPanel"]["width"] >= width * 0.85, geometry
+        assert geometry["firstPanel"]["right"] <= width + 1, geometry
+        assert geometry["title"]["height"] <= 36, geometry
+        assert geometry["mobileStatus"]["height"] > 0, geometry
+        assert geometry["navItem"]["width"] >= 44, geometry
+        assert geometry["navItem"]["height"] >= 44, geometry
+    expect(page.locator("#api-status-mobile")).to_be_visible()
+    expect(page.locator("#api-status-mobile .api-status-text")).to_have_text("API connected")
+
+
 def test_visual_screenshots_all_panels_and_viewports(page, dashboard_server):
     """Capture visual regression screenshots for all panels at all viewports."""
     wait_for_dashboard(page)

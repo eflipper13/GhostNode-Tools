@@ -299,3 +299,45 @@ def test_dashboard_no_text_below_12px():
     template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
     for token in ("font-size:.65rem", "font-size:.7rem", "font:600 .7rem", "font:700 .7rem", "font: .7rem"):
         assert token not in template, token
+
+
+def test_dashboard_panels_are_labelled_regions_with_keyboard_focus():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    assert ":focus-visible" in template
+    assert "outline:2px solid var(--purple)" in template
+    assert template.count('role="region"') == 4
+    for label in ("Overview", "Staking", "History", "System"):
+        assert f'aria-label="{label}"' in template
+
+
+def test_dashboard_has_no_infinite_or_replayed_animations():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    assert "transition:all" not in template
+    assert "@keyframes" not in template
+    assert "animation:fadeIn" not in template
+    assert "infinite" not in template
+
+
+def test_dashboard_tables_escape_interpolated_fields():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    assert "const escHtml =" in template
+    for token in (
+        "escHtml(r.status",
+        "escHtml(r.data_completeness",
+        "escHtml(r.source_rpc",
+        "escHtml(b.height)",
+        "escHtml(b.block_time_display",
+        "escHtml((b.hash",
+        "escHtml(b.active_label",
+        "escHtml(b.tx_count_display",
+    ):
+        assert token in template, token
+
+
+def test_dashboard_mobile_layout_collapses_sidebar_grid_column():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    media = template.split("@media(max-width:1023px)", 1)[1].split("@media", 1)[0]
+    assert ".app-layout{grid-template-columns:minmax(0,1fr)}" in media
+    assert 'id="api-status-mobile"' in template
+    assert "min-height:44px" in template
+    assert "env(safe-area-inset-bottom" in template
