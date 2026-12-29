@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.4.2
+
+- Fix unit labels rendered below 12px on some panels: generated GHOST
+  unit spans no longer carry an inline 0.7em size that overrode the
+  12px floor from the `.unit` class.
+- No API, database schema, RPC, or reward-accounting changes.
+
 ## 0.4.1
 
 - Fix long Overview values overflowing or wrapping on phones: cap the

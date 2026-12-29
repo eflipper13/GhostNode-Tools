@@ -798,7 +798,7 @@
       // Staking config
       document.getElementById('staking-config-status').textContent = staking.staking ? 'Active' : 'Inactive';
       document.getElementById('staking-enabled').textContent = staking.enabled ? 'Yes' : 'No';
-      document.getElementById('network-weight').innerHTML = staking.network_weight ? atomicGhost(staking.network_weight).replace(' GHOST', '') + '<span class="unit" style="font-size:.7em">GHOST</span>' : 'N/A';
+      document.getElementById('network-weight').innerHTML = staking.network_weight ? atomicGhost(staking.network_weight).replace(' GHOST', '') + '<span class="unit">GHOST</span>' : 'N/A';
       document.getElementById('staking-difficulty').textContent = staking.difficulty ? groupedNumber(staking.difficulty, 2) : 'N/A';
       document.getElementById('year-reward').textContent = staking.percent_year_reward ? `${staking.percent_year_reward}% (not guaranteed APY)` : 'N/A';
       document.getElementById('min-stake-depth').textContent = staking.minstakeabledepth || 'N/A';
@@ -806,7 +806,7 @@
       // Wallet snapshot
       document.getElementById('wallet-readiness').textContent = wallet.readiness || 'Unknown';
       document.getElementById('wallet-name').textContent = wallet.wallet_name || 'N/A';
-      document.getElementById('wallet-balance').innerHTML = wallet.total_balance_atomic ? atomicGhost(wallet.total_balance_atomic).replace(' GHOST', '') + '<span class="unit" style="font-size:.7em">GHOST</span>' : 'N/A';
+      document.getElementById('wallet-balance').innerHTML = wallet.total_balance_atomic ? atomicGhost(wallet.total_balance_atomic).replace(' GHOST', '') + '<span class="unit">GHOST</span>' : 'N/A';
       document.getElementById('wallet-loaded').textContent = wallet.loaded === true ? 'Yes' : wallet.loaded === false ? 'No' : 'N/A';
       document.getElementById('wallet-encryption').textContent = wallet.encryption || 'N/A';
       document.getElementById('wallet-readiness-value').textContent = wallet.readiness || 'N/A';
@@ -819,11 +819,11 @@
       document.getElementById('prob-30d').textContent = intelligence.probability_30d_percent ? `${intelligence.probability_30d_percent.toFixed(2)}%` : 'N/A';
       
       // Reward summary
-      document.getElementById('reward-confirmed').innerHTML = overview.confirmed !== undefined ? atomicGhost(overview.confirmed).replace(' GHOST', '') + '<span class="unit" style="font-size:.7em">GHOST</span>' : 'N/A';
-      document.getElementById('reward-pending').innerHTML = overview.pending !== undefined ? atomicGhost(overview.pending).replace(' GHOST', '') + '<span class="unit" style="font-size:.7em">GHOST</span>' : 'N/A';
-      document.getElementById('reward-orphaned').innerHTML = overview.orphaned !== undefined ? atomicGhost(overview.orphaned).replace(' GHOST', '') + '<span class="unit" style="font-size:.7em">GHOST</span>' : 'N/A';
-      document.getElementById('reward-spent').innerHTML = overview.spent !== undefined ? atomicGhost(overview.spent).replace(' GHOST', '') + '<span class="unit" style="font-size:.7em">GHOST</span>' : 'N/A';
-      document.getElementById('reward-unverified').innerHTML = overview.unverified !== undefined ? atomicGhost(overview.unverified).replace(' GHOST', '') + '<span class="unit" style="font-size:.7em">GHOST</span>' : 'N/A';
+      document.getElementById('reward-confirmed').innerHTML = overview.confirmed !== undefined ? atomicGhost(overview.confirmed).replace(' GHOST', '') + '<span class="unit">GHOST</span>' : 'N/A';
+      document.getElementById('reward-pending').innerHTML = overview.pending !== undefined ? atomicGhost(overview.pending).replace(' GHOST', '') + '<span class="unit">GHOST</span>' : 'N/A';
+      document.getElementById('reward-orphaned').innerHTML = overview.orphaned !== undefined ? atomicGhost(overview.orphaned).replace(' GHOST', '') + '<span class="unit">GHOST</span>' : 'N/A';
+      document.getElementById('reward-spent').innerHTML = overview.spent !== undefined ? atomicGhost(overview.spent).replace(' GHOST', '') + '<span class="unit">GHOST</span>' : 'N/A';
+      document.getElementById('reward-unverified').innerHTML = overview.unverified !== undefined ? atomicGhost(overview.unverified).replace(' GHOST', '') + '<span class="unit">GHOST</span>' : 'N/A';
       
       const lastMatured = overview.last_matured_time;
       document.getElementById('reward-last').textContent = lastMatured ? localDate(lastMatured) : 'N/A';
