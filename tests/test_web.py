@@ -361,6 +361,15 @@ def test_dashboard_reward_progress_and_system_details_are_truthful():
     assert "api-status-dot" in template
 
 
+def test_dashboard_nav_icons_and_panel_borders_are_visible():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    assert ".nav-item svg{width:20px;height:20px;flex:none;opacity:.7;fill:currentColor}" in template
+    assert ".bottom-nav-item svg{width:20px;height:20px;fill:currentColor}" in template
+    assert "--border-soft:rgba(160,144,193,.38)" in template
+    assert "--border-raised:rgba(160,144,193,.55)" in template
+    assert "rgba(181,154,255,.1)" not in template
+
+
 def test_dashboard_overview_fits_one_screen():
     template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
     assert "height:100dvh" in template
@@ -387,5 +396,5 @@ def test_dashboard_mobile_layout_collapses_sidebar_grid_column():
     assert 'id="api-status-mobile"' in template
     assert "min-height:44px" in template
     assert "env(safe-area-inset-bottom" in template
-    assert ".bottom-nav-item svg{width:20px;height:20px}" in template
+    assert ".bottom-nav-item svg{width:20px;height:20px;fill:currentColor}" in template
     assert "padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))" in template

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 0.4.8
+
+- Make inactive navigation icons visible on desktop and mobile:
+  SVG icons now inherit `currentColor` instead of the default black
+  fill that nearly disappeared on the dark sidebar.
+- Select `last_matured_time` by parsed instant (timezone-aware)
+  instead of string comparison; confirmed reward accounting is
+  unchanged and malformed timestamps are ignored for this
+  display-only field.
+- Strengthen panel and separator borders (higher alpha on the same
+  palette) so surfaces separate more clearly on weaker displays.
+- No API schema, database, RPC, or reward-accounting changes.
+
 ## 0.4.7
 
 - Fix the reward progress bar: it now shows the Poisson

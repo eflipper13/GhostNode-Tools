@@ -400,6 +400,26 @@ def refresh_reward_lifecycle(db: IntelligenceDB, current_height: int,
     return changed
 
 
+def _event_instant(value: Any) -> datetime | None:
+    """Parse an event_time into an aware datetime for comparison.
+
+    Returns None for missing/unparsable values. Naive values are
+    treated as UTC; a trailing 'Z' is accepted.
+    """
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
+    if text.endswith(("Z", "z")):
+        text = text[:-1] + "+00:00"
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
 def financial_summary(db: IntelligenceDB, wallet_name: str = "ghostmain") -> dict[str, Any]:
     """Aggregate only wallet rewards with verified lifecycle status.
 
@@ -411,6 +431,7 @@ def financial_summary(db: IntelligenceDB, wallet_name: str = "ghostmain") -> dic
         "SELECT status,data_completeness,wallet_reward_atomic,event_time FROM staking_rewards WHERE wallet_name=?", (wallet_name,)
     ).fetchall()
     summary: dict[str, Any] = {"confirmed": 0, "pending": 0, "orphaned": 0, "spent": 0, "unverified": 0, "last_matured_time": None}
+    latest_instant: datetime | None = None
     for row in rows:
         amount = row["wallet_reward_atomic"]
         if not isinstance(amount, int) or amount < 0:
@@ -420,7 +441,9 @@ def financial_summary(db: IntelligenceDB, wallet_name: str = "ghostmain") -> dic
         if status == "MATURED" and complete and amount > 0:
             summary["confirmed"] += amount
             event_time = row["event_time"] if "event_time" in row.keys() else None
-            if event_time and (summary["last_matured_time"] is None or str(event_time) > str(summary["last_matured_time"])):
+            instant = _event_instant(event_time)
+            if instant is not None and (latest_instant is None or instant > latest_instant):
+                latest_instant = instant
                 summary["last_matured_time"] = event_time
         elif status == "IMMATURE":
             summary["pending"] += amount
