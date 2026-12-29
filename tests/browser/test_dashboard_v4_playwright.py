@@ -244,6 +244,30 @@ def test_long_metric_values_stay_on_one_line_at_1024(page, dashboard_server):
         assert row["scrollWidth"] <= row["clientWidth"] + 1, rows
 
 
+def test_long_metric_values_stay_on_one_line_at_390(page, dashboard_server):
+    """Long expected-time and staking-weight values fit on one line at phone width."""
+    wait_for_dashboard(page)
+    staking = dashboard_server.state.snapshot["data"]["staking"]["data"]
+    staking.update({"expected_time": 12 * 86400, "wallet_weight": "123456789012345"})
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.locator("#refresh-btn").click()
+    expect(page.locator("#api-status-text")).to_have_text("API connected", timeout=7000)
+    rows = page.evaluate("""() => ['#expected-time', '#staking-weight'].map(selector => {
+      const node = document.querySelector(selector);
+      const style = getComputedStyle(node);
+      const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.45;
+      return {
+        height: node.getBoundingClientRect().height,
+        lineHeight,
+        scrollWidth: node.scrollWidth,
+        clientWidth: node.clientWidth,
+      };
+    })""")
+    for row in rows:
+        assert row["height"] <= row["lineHeight"] * 1.5, rows
+        assert row["scrollWidth"] <= row["clientWidth"] + 1, rows
+
+
 def test_visual_screenshots_all_panels_and_viewports(page, dashboard_server):
     """Capture visual regression screenshots for all panels at all viewports."""
     wait_for_dashboard(page)
