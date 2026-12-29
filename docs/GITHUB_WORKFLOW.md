@@ -35,10 +35,12 @@ reaches production. The principles are fixed:
    description: scope, verification results, and the leak-audit outcome.
    Never include secret values, production values, screenshots, or raw
    logs in the PR.
-2. Wait for green checks. Branch protection on `main` requires the
-   `test` status check (strict, i.e. the branch must be up to date with
-   `main` before merging), PR review is not required by protection, and
-   conversation resolution must be enabled. If the branch falls behind,
+2. Wait for green checks. The intended branch-protection policy for
+   `main` is the required `test` status check (strict/up to date) and
+   required conversation resolution; PR review is not necessarily required.
+   These settings **must be verified using an authorized read-only API/UI
+   check** before being reported as active. A protected-branch flag alone
+   does not establish the individual rules. If the branch falls behind,
    update it first (merge `origin/main` into the branch, resolve, push).
 3. At most two fix iterations on the branch. A PR that cannot go green
    is closed with an explanatory comment — closing with a reason is a
@@ -135,3 +137,37 @@ deployment attempt only — then stop and report, without retry loops.
   the report; anything that cannot be enabled via API is reported as a
   plan/UI limitation with the exact observed state, never silently
   assumed enabled.
+
+## 8. Read-only GitHub security-settings audit
+
+Run this audit from a trusted operator environment with a GitHub identity that
+has read access to repository administration and security alerts. Do not print
+access tokens, API response bodies containing sensitive alert locations, or
+private workflow logs in public issues or PRs. These commands do not change
+repository settings:
+
+```bash
+REPO=eflipper13/GhostNode-Tools
+gh auth status
+gh api "repos/$REPO/branches/main/protection" --jq '{required_status_checks,required_pull_request_reviews,required_conversation_resolution,allow_force_pushes,allow_deletions}'
+gh api "repos/$REPO/code-scanning/alerts?state=open&per_page=100" --jq 'length'
+gh api "repos/$REPO/dependabot/alerts?state=open&per_page=100" --jq 'length'
+gh api "repos/$REPO/secret-scanning/alerts?state=open&per_page=100" --jq 'length'
+```
+
+Check pagination before reporting **zero alerts**; one page is not proof of
+absence beyond 100 results. Use the repository's GitHub Security and Settings
+pages as a fallback for an authorized repository owner when API access is
+unavailable. The precise visibility of alert types depends on repository
+features, plan and caller permissions; a 403, 404, or inaccessible settings
+page means **NOT VERIFIED**, not zero alerts, disabled scanning, or missing
+protection. Record each individual check as PASS / FINDING / NOT VERIFIED with
+an observation date, the source of evidence, and a private follow-up owner.
+
+CodeQL workflow success means the analyzer ran successfully; it does not prove
+that all findings were resolved. Similarly, a protected branch indicator does
+not prove strict status checks, approval rules, or conversation-resolution
+requirements. Avoid claiming those controls are active without reading their
+actual settings. Review open alerts privately, prioritize true positives,
+and open sanitized Issues/PRs without including raw secrets or sensitive code
+snippets. Make settings changes only after separate authorization.
