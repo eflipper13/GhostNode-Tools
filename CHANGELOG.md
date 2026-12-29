@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.4.4
+
+- Fix Collector and Database rows stuck on "Unknown": the Overview
+  read them from the wrong payload level; the system badge now also
+  reflects the real state ("Attention needed" when degraded).
+- Fit the Overview on one screen without scrolling on phones and
+  short desktop windows: compact header outside the scroller
+  (`100dvh`), two-column metric cards and tighter spacing on mobile,
+  compact desktop layout below 980px height.
+- Remove the corner icons and captions from the Active Staking
+  Weight and Confirmed Income cards, and add thematic icons to the
+  Overview, Staking, and System section headings.
+- No API, database schema, RPC, or reward-accounting changes.
+
 ## 0.4.3
 
 - Fix phone layout: collapse the 240px sidebar grid column below
