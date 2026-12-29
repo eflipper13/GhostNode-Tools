@@ -334,6 +334,33 @@ def test_dashboard_tables_escape_interpolated_fields():
         assert token in template, token
 
 
+def test_dashboard_collector_status_reads_nested_payload():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    assert "collectorData.last_run" in template
+    assert "collectorData.sqlite_integrity" in template
+    assert "endpointStates.collector.data?.last_run" not in template
+    assert "endpointStates.collector.data?.sqlite_integrity" not in template
+    assert "'Attention needed'" in template
+    assert ".status-badge.warn" in template
+
+
+def test_dashboard_overview_fits_one_screen():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    assert "height:100dvh" in template
+    assert "@media(min-width:1024px) and (max-height:980px)" in template
+    assert "#panel-overview .status-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))" in template
+    assert ".main-header{display:flex;flex:none" in template
+
+
+def test_dashboard_staking_weight_and_confirmed_cards_have_no_captions():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    assert 'id="staking-weight-sub"' not in template
+    assert 'id="confirmed-income-sub"' not in template
+    assert "Across 1 stake" not in template
+    assert "GHOST total" not in template
+    assert template.count('class="panel-title"') == 10
+
+
 def test_dashboard_mobile_layout_collapses_sidebar_grid_column():
     template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
     media = template.split("@media(max-width:1023px)", 1)[1].split("@media", 1)[0]

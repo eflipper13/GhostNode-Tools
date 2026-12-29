@@ -477,6 +477,51 @@ def test_mobile_layout_uses_full_width_and_visible_api_status(page, dashboard_se
     expect(page.locator("#api-status-mobile .api-status-text")).to_have_text("API connected")
 
 
+def test_overview_collector_and_database_status_are_truthful(page, dashboard_server):
+    """Collector/Database rows read the collector payload correctly (not Unknown)."""
+    wait_for_dashboard(page)
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    expect(page.locator("#collector-status")).to_have_text("SUCCESS")
+    expect(page.locator("#database-status")).to_have_text("Healthy")
+    expect(page.locator("#system-status-badge")).to_have_text("All systems operational")
+    expect(page.locator("#system-status-badge")).not_to_have_class("warn")
+
+    dashboard_server.state.failures.add("collector")
+    page.locator("#refresh-btn").click()
+    expect(page.locator("#system-status-badge")).to_have_text("Attention needed", timeout=7000)
+    expect(page.locator("#system-status-badge")).to_have_class("status-badge warn")
+
+
+def _overview_fit_geometry(page):
+    return page.evaluate("""() => {
+      const content = document.querySelector('.content');
+      const panel = document.querySelector('#panel-overview').getBoundingClientRect();
+      const nav = document.querySelector('.bottom-nav').getBoundingClientRect();
+      return {
+        scrollHeight: content.scrollHeight,
+        clientHeight: content.clientHeight,
+        panelBottom: panel.bottom,
+        navTop: nav.top,
+        headerBottom: document.querySelector('.main-header').getBoundingClientRect().bottom,
+        panelTop: panel.top,
+      };
+    }""")
+
+
+@pytest.mark.parametrize(("width", "height"), ((390, 844), (1440, 900), (1920, 1080)))
+def test_overview_fits_one_screen_without_scrolling(page, dashboard_server, width, height):
+    """Overview fits the viewport height: header fixed, no content scrolling."""
+    wait_for_dashboard(page)
+    page.set_viewport_size({"width": width, "height": height})
+    page.wait_for_timeout(500)
+    expect(page.locator("#panel-overview")).to_be_visible()
+    geometry = _overview_fit_geometry(page)
+    assert geometry["scrollHeight"] <= geometry["clientHeight"] + 1, geometry
+    assert geometry["panelTop"] >= geometry["headerBottom"] - 1, geometry
+    if width < 1024:
+        assert geometry["panelBottom"] <= geometry["navTop"] + 1, geometry
+
+
 def test_visual_screenshots_all_panels_and_viewports(page, dashboard_server):
     """Capture visual regression screenshots for all panels at all viewports."""
     wait_for_dashboard(page)
