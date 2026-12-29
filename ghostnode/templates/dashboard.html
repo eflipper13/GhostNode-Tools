@@ -298,30 +298,274 @@
           </div>
         </div>
         
-        <!-- Other panels (placeholder) -->
+        <!-- Staking Panel -->
         <div id="panel-staking" class="tab-panel" data-panel="staking">
           <div class="panels-grid">
-            <div class="panel-full">
-              <h2>Staking Details</h2>
-              <p style="color:var(--muted);margin-top:12px">Detailed staking information will appear here.</p>
+            <!-- Staking Details -->
+            <div class="status-panel">
+              <div class="status-header">
+                <h2>Staking Configuration</h2>
+                <div class="status-badge" id="staking-config-status">Active</div>
+              </div>
+              <div class="status-list">
+                <div class="status-row">
+                  <div class="status-label">Enabled</div>
+                  <div class="status-value" id="staking-enabled">Yes</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Network Weight</div>
+                  <div class="status-value" id="network-weight">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Difficulty</div>
+                  <div class="status-value" id="staking-difficulty">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Year Reward Rate</div>
+                  <div class="status-value" id="year-reward">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Minimum Stake Depth</div>
+                  <div class="status-value" id="min-stake-depth">N/A</div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Staking Probabilities -->
+            <div class="status-panel">
+              <div class="status-header">
+                <h2>Staking Probabilities</h2>
+                <div class="status-badge">Statistical</div>
+              </div>
+              <div class="status-list">
+                <div class="status-row">
+                  <div class="status-label">Wallet Share</div>
+                  <div class="status-value" id="wallet-share">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Chance in 24 hours</div>
+                  <div class="status-value" id="prob-24h">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Chance in 7 days</div>
+                  <div class="status-value" id="prob-7d">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Chance in 30 days</div>
+                  <div class="status-value" id="prob-30d">N/A</div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Reward Summary -->
+            <div class="panel-full status-panel">
+              <div class="status-header">
+                <h2>Reward Summary</h2>
+                <div class="status-badge" id="reward-summary-status">OK</div>
+              </div>
+              <div class="panels-grid" style="margin-top:16px">
+                <div class="metric-card">
+                  <div class="metric-label">Confirmed</div>
+                  <div class="metric-value" id="reward-confirmed">N/A</div>
+                </div>
+                <div class="metric-card">
+                  <div class="metric-label">Pending</div>
+                  <div class="metric-value" id="reward-pending">N/A</div>
+                </div>
+                <div class="metric-card">
+                  <div class="metric-label">Orphaned</div>
+                  <div class="metric-value" id="reward-orphaned">N/A</div>
+                </div>
+                <div class="metric-card">
+                  <div class="metric-label">Spent</div>
+                  <div class="metric-value" id="reward-spent">N/A</div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
         
+        <!-- History Panel -->
         <div id="panel-history" class="tab-panel" data-panel="history">
           <div class="panels-grid">
-            <div class="panel-full">
-              <h2>History</h2>
-              <p style="color:var(--muted);margin-top:12px">Historical data and charts will appear here.</p>
+            <!-- Staking Performance -->
+            <div class="panel-full status-panel">
+              <div class="status-header">
+                <h2>Staking Performance</h2>
+                <div class="status-badge" id="performance-status">OK</div>
+              </div>
+              <div class="status-list" style="margin-top:16px">
+                <div class="status-row">
+                  <div class="status-label">Analysis Period</div>
+                  <div class="status-value" id="analysis-period">24h</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Snapshots</div>
+                  <div class="status-value" id="snapshots-count">0</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Data Source</div>
+                  <div class="status-value">SQLite staking_snapshots</div>
+                </div>
+              </div>
+              <div style="margin-top:24px;padding:40px;text-align:center;color:var(--muted);border:2px dashed var(--border-soft);border-radius:var(--radius-md)">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin:0 auto 12px;display:block"><path d="M3 3v18h18M7 14l4-4 4 4 5-5"/></svg>
+                <p style="font-size:.9rem">Historical charts will appear here when data is available</p>
+                <p style="font-size:.75rem;margin-top:8px">Network stake weight, difficulty, expected time, and cumulative rewards</p>
+              </div>
+            </div>
+            
+            <!-- Reward History -->
+            <div class="panel-full status-panel">
+              <div class="status-header">
+                <h2>Reward History</h2>
+                <div class="status-badge" id="reward-history-status">OK</div>
+              </div>
+              <div id="reward-history-table" style="margin-top:16px;overflow-x:auto">
+                <table style="width:100%;border-collapse:collapse;font-size:.85rem">
+                  <thead>
+                    <tr style="border-bottom:1px solid var(--border-soft);text-align:left">
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Reward Time</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Wallet Reward</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Status</th>
+                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Completeness</th>
+                    </tr>
+                  </thead>
+                  <tbody id="reward-history-body">
+                    <tr><td colspan="4" style="padding:24px;text-align:center;color:var(--muted)">Loading reward history...</td></tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
         
+        <!-- System Panel -->
         <div id="panel-system" class="tab-panel" data-panel="system">
           <div class="panels-grid">
-            <div class="panel-full">
-              <h2>System Details</h2>
-              <p style="color:var(--muted);margin-top:12px">Detailed system information will appear here.</p>
+            <!-- Blockchain Info -->
+            <div class="status-panel">
+              <div class="status-header">
+                <h2>Blockchain</h2>
+                <div class="status-badge" id="blockchain-status">OK</div>
+              </div>
+              <div class="status-list">
+                <div class="status-row">
+                  <div class="status-label">Chain</div>
+                  <div class="status-value" id="chain-name">main</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Block Height</div>
+                  <div class="status-value" id="chain-height">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Headers</div>
+                  <div class="status-value" id="chain-headers">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Sync Progress</div>
+                  <div class="status-value" id="sync-progress">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Initial Block Download</div>
+                  <div class="status-value" id="ibd-status">No</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Ghost Core Version</div>
+                  <div class="status-value" id="core-version">N/A</div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Network Info -->
+            <div class="status-panel">
+              <div class="status-header">
+                <h2>Network</h2>
+                <div class="status-badge" id="network-status">OK</div>
+              </div>
+              <div class="status-list">
+                <div class="status-row">
+                  <div class="status-label">Total Peers</div>
+                  <div class="status-value" id="total-peers">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Inbound</div>
+                  <div class="status-value" id="inbound-peers">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Outbound</div>
+                  <div class="status-value" id="outbound-peers">N/A</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Ping (min / avg / max)</div>
+                  <div class="status-value" id="ping-stats">N/A</div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Host System -->
+            <div class="panel-full status-panel">
+              <div class="status-header">
+                <h2>Host System</h2>
+                <div class="status-badge" id="host-status">OK</div>
+              </div>
+              <div class="panels-grid" style="margin-top:16px">
+                <div class="status-list">
+                  <div class="status-row">
+                    <div class="status-label">Hostname</div>
+                    <div class="status-value" id="hostname">N/A</div>
+                  </div>
+                  <div class="status-row">
+                    <div class="status-label">Operating System</div>
+                    <div class="status-value" id="os-info">N/A</div>
+                  </div>
+                  <div class="status-row">
+                    <div class="status-label">Uptime</div>
+                    <div class="status-value" id="host-uptime">N/A</div>
+                  </div>
+                </div>
+                <div class="status-list">
+                  <div class="status-row">
+                    <div class="status-label">CPU Usage</div>
+                    <div class="status-value">
+                      <div class="mini-progress" style="width:80px">
+                        <div class="mini-progress-fill" id="host-cpu-progress" style="width:0%"></div>
+                      </div>
+                      <span id="host-cpu">N/A</span>
+                    </div>
+                  </div>
+                  <div class="status-row">
+                    <div class="status-label">Memory</div>
+                    <div class="status-value" id="memory-usage">N/A</div>
+                  </div>
+                  <div class="status-row">
+                    <div class="status-label">Disk</div>
+                    <div class="status-value" id="disk-usage">N/A</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Service Diagnostics -->
+            <div class="panel-full status-panel">
+              <div class="status-header">
+                <h2>Service Diagnostics</h2>
+                <div class="status-badge" id="service-status">OK</div>
+              </div>
+              <div class="status-list">
+                <div class="status-row">
+                  <div class="status-label">Service</div>
+                  <div class="status-value" id="service-name">ghost-core.service</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Active State</div>
+                  <div class="status-value" id="service-active">active</div>
+                </div>
+                <div class="status-row">
+                  <div class="status-label">Substate</div>
+                  <div class="status-value" id="service-substate">running</div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -421,11 +665,114 @@
       return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
     };
     
+    // Update Staking Panel
+    function updateStaking(snapshot) {
+      const d = snapshot.data || {};
+      const staking = d.staking?.data || {};
+      const overview = endpointStates.overview.data?.data?.rewards || {};
+      
+      // Staking config
+      document.getElementById('staking-config-status').textContent = staking.staking ? 'Active' : 'Inactive';
+      document.getElementById('staking-enabled').textContent = staking.enabled ? 'Yes' : 'No';
+      document.getElementById('network-weight').innerHTML = staking.network_weight ? atomicGhost(staking.network_weight).replace(' GHOST', '') + '<span class="unit" style="font-size:.7em">GHOST</span>' : 'N/A';
+      document.getElementById('staking-difficulty').textContent = staking.difficulty ? groupedNumber(staking.difficulty, 2) : 'N/A';
+      document.getElementById('year-reward').textContent = staking.percent_year_reward ? `${staking.percent_year_reward}% (not guaranteed APY)` : 'N/A';
+      document.getElementById('min-stake-depth').textContent = staking.minstakeabledepth || 'N/A';
+      
+      // Probabilities
+      const intelligence = staking.intelligence || {};
+      document.getElementById('wallet-share').textContent = intelligence.wallet_share_percent ? `${intelligence.wallet_share_percent.toFixed(4)}%` : 'N/A';
+      document.getElementById('prob-24h').textContent = intelligence.probability_24h_percent ? `${intelligence.probability_24h_percent.toFixed(2)}%` : 'N/A';
+      document.getElementById('prob-7d').textContent = intelligence.probability_7d_percent ? `${intelligence.probability_7d_percent.toFixed(2)}%` : 'N/A';
+      document.getElementById('prob-30d').textContent = intelligence.probability_30d_percent ? `${intelligence.probability_30d_percent.toFixed(2)}%` : 'N/A';
+      
+      // Reward summary
+      document.getElementById('reward-confirmed').innerHTML = overview.confirmed !== undefined ? atomicGhost(overview.confirmed).replace(' GHOST', '') + '<span class="unit" style="font-size:.7em">GHOST</span>' : 'N/A';
+      document.getElementById('reward-pending').innerHTML = overview.pending !== undefined ? atomicGhost(overview.pending).replace(' GHOST', '') + '<span class="unit" style="font-size:.7em">GHOST</span>' : 'N/A';
+      document.getElementById('reward-orphaned').innerHTML = overview.orphaned !== undefined ? atomicGhost(overview.orphaned).replace(' GHOST', '') + '<span class="unit" style="font-size:.7em">GHOST</span>' : 'N/A';
+      document.getElementById('reward-spent').innerHTML = overview.spent !== undefined ? atomicGhost(overview.spent).replace(' GHOST', '') + '<span class="unit" style="font-size:.7em">GHOST</span>' : 'N/A';
+    }
+    
+    // Update History Panel
+    function updateHistory(snapshot) {
+      const rewards = endpointStates.rewards.data?.data || [];
+      const performance = endpointStates.performance.data?.data || [];
+      
+      // Performance
+      document.getElementById('snapshots-count').textContent = performance.length;
+      document.getElementById('performance-status').textContent = performance.length > 0 ? 'OK' : 'No data';
+      
+      // Reward history table
+      const tbody = document.getElementById('reward-history-body');
+      if (rewards.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" style="padding:24px;text-align:center;color:var(--muted)">No reward history available</td></tr>';
+      } else {
+        tbody.innerHTML = rewards.slice(0, 10).map(r => `
+          <tr style="border-bottom:1px solid var(--border-soft)">
+            <td style="padding:12px 8px;font-family:var(--mono);font-size:.8rem">${localDate(r.event_time)}</td>
+            <td style="padding:12px 8px;font-family:var(--mono);font-weight:600">${atomicGhost(r.wallet_reward_atomic)}</td>
+            <td style="padding:12px 8px"><span style="display:inline-flex;padding:4px 10px;border-radius:999px;font-size:.7rem;font-weight:600;background:${r.status === 'MATURED' ? 'rgba(182,255,0,.15)' : 'rgba(242,195,107,.15)'};color:${r.status === 'MATURED' ? 'var(--mint)' : 'var(--amber)'}">${r.status || 'UNKNOWN'}</span></td>
+            <td style="padding:12px 8px;font-size:.8rem;color:var(--muted)">${r.data_completeness || 'UNKNOWN'}</td>
+          </tr>
+        `).join('');
+      }
+      
+      document.getElementById('reward-history-status').textContent = rewards.length > 0 ? 'OK' : 'No data';
+    }
+    
+    // Update System Panel
+    function updateSystem(snapshot) {
+      const d = snapshot.data || {};
+      const blockchain = d.status?.data?.blockchain || {};
+      const network = d.network?.data || {};
+      const system = d.system?.data || {};
+      const service = d.service?.data || {};
+      
+      // Blockchain
+      document.getElementById('chain-name').textContent = blockchain.chain || 'N/A';
+      document.getElementById('chain-height').textContent = groupedNumber(blockchain.blocks);
+      document.getElementById('chain-headers').textContent = groupedNumber(blockchain.headers);
+      document.getElementById('sync-progress').textContent = blockchain.verification_progress ? `${(blockchain.verification_progress * 100).toFixed(4)}%` : 'N/A';
+      document.getElementById('ibd-status').textContent = blockchain.initial_block_download ? 'Yes' : 'No';
+      document.getElementById('core-version').textContent = network.version || 'N/A';
+      
+      // Network
+      const connections = network.connections || {};
+      document.getElementById('total-peers').textContent = connections.total || 0;
+      document.getElementById('inbound-peers').textContent = connections.inbound || 0;
+      document.getElementById('outbound-peers').textContent = connections.outbound || 0;
+      const ping = network.ping_summary || {};
+      document.getElementById('ping-stats').textContent = ping.min_ms ? `${ping.min_ms} / ${ping.avg_ms} / ${ping.max_ms} ms` : 'N/A';
+      
+      // Host system
+      document.getElementById('hostname').textContent = system.hostname || 'N/A';
+      document.getElementById('os-info').textContent = system.operating_system ? `${system.operating_system.system} ${system.operating_system.release}` : 'N/A';
+      document.getElementById('host-uptime').textContent = seconds(system.uptime?.seconds);
+      
+      const cpu = system.cpu?.usage_percent || 0;
+      document.getElementById('host-cpu').textContent = `${cpu.toFixed(1)}%`;
+      document.getElementById('host-cpu-progress').style.width = `${cpu}%`;
+      
+      const memory = system.memory || {};
+      const memUsed = memory.used?.bytes || 0;
+      const memTotal = memory.total?.bytes || 1;
+      document.getElementById('memory-usage').textContent = `${(memUsed / 1073741824).toFixed(1)} GB / ${(memTotal / 1073741824).toFixed(1)} GB (${((memUsed / memTotal) * 100).toFixed(1)}%)`;
+      
+      const disk = system.disk || {};
+      const diskUsed = disk.used?.bytes || 0;
+      const diskTotal = disk.total?.bytes || 1;
+      document.getElementById('disk-usage').textContent = `${(diskUsed / 1073741824).toFixed(1)} GB / ${(diskTotal / 1073741824).toFixed(1)} GB (${((diskUsed / diskTotal) * 100).toFixed(1)}%)`;
+      
+      // Service
+      document.getElementById('service-name').textContent = service.service || 'ghost-core.service';
+      document.getElementById('service-active').textContent = service.activeState || 'N/A';
+      document.getElementById('service-substate').textContent = service.subState || 'N/A';
+    }
+    
     // Update Overview Panel
     function updateOverview(snapshot) {
       const d = snapshot.data || {};
       const staking = d.staking?.data || {};
-      const wallet = d.wallet?.data || {};
       const blockchain = d.status?.data?.blockchain || {};
       const network = d.network?.data || {};
       const system = d.system?.data || {};
@@ -510,6 +857,11 @@
         apiStatus.className = 'api-status error';
         apiLatency.textContent = '· reconnecting';
       }
+      
+      // Update all panels
+      updateStaking(snapshot);
+      updateHistory(snapshot);
+      updateSystem(snapshot);
     }
     
     // Fetch helpers
