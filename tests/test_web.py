@@ -37,7 +37,7 @@ async def test_api_and_html_rendering(monkeypatch):
     assert "staking" in api.json()["data"]
     assert page.status_code == 200
     assert "safe-host" in page.text
-    assert "setInterval(refreshAll,30000)" in page.text
+    assert "setInterval(refreshData,30000)" in page.text
     assert "API connected" in page.text
     assert "Staking" in page.text
     assert "History" in page.text
@@ -197,7 +197,7 @@ def test_dashboard_refresh_is_bounded():
     assert "const requestTimeoutMs = 8000" in script
     assert "new AbortController()" in script
     assert "controller.abort()" in script
-    assert "setInterval(refreshAll,30000)" in script
+    assert "setInterval(refreshData,30000)" in script
     assert "document.addEventListener('visibilitychange'" in script
     assert "clearInterval(refreshTimer)" in script
 
@@ -272,3 +272,28 @@ def test_dashboard_background_refresh_is_silent_and_paused_when_hidden():
     script = template.split("<script>", 1)[1]
     assert "document.addEventListener('visibilitychange'" in script
     assert "clearInterval(refreshTimer)" in script
+    assert "if (document.hidden) return;" in script
+    assert "function refreshData()" in script
+
+
+def test_dashboard_endpoint_failure_keeps_last_successful_response():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    script = template.split("<script>", 1)[1]
+    assert "previous.data ? {phase: 'STALE', data: previous.data" in script
+    assert "{phase: 'UNAVAILABLE', data: null" in script
+    assert "'Stale data'" in script
+
+
+def test_dashboard_metric_value_guards_single_line():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    assert "--font-value:clamp(1.5rem,4cqw,2rem)" in template
+    metric_value_rule = re.search(r"\.metric-value\{([^}]*)\}", template)
+    assert metric_value_rule is not None
+    assert "overflow-wrap:anywhere" not in metric_value_rule.group(1)
+    assert ".metric-card{" in template
+
+
+def test_dashboard_no_text_below_12px():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    for token in ("font-size:.65rem", "font-size:.7rem", "font:600 .7rem", "font:700 .7rem", "font: .7rem"):
+        assert token not in template, token

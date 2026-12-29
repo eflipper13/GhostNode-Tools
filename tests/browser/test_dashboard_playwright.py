@@ -24,6 +24,7 @@ from ghostnode import __version__
 
 
 TEMPLATE = Path(__file__).resolve().parents[2] / "ghostnode" / "templates" / "dashboard.html"
+VISUAL_ARTIFACTS = Path("test-results") / "visual-evidence"
 
 # Skip all legacy v0.3.x tests when the new v0.4.0 sidebar-based dashboard is in place.
 # This check is template-based (not version-based) so it works regardless of which
