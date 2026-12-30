@@ -82,9 +82,15 @@
     .progress-block .progress-labels{margin-top:0;margin-bottom:6px}
     .progress-note{margin-top:4px;font-size:.72rem;color:var(--muted)}
     .progress-fill.overdue{background:linear-gradient(90deg,var(--purple) 0%,var(--amber) 100%)}
-    .ghost-amount{white-space:nowrap}
-    .ghost-amount .frac{font-size:.62em;font-weight:600;opacity:.82}
-    .status-value .ghost-amount .frac{font-size:.86em}
+    .ghost-amount{white-space:nowrap;font-variant-numeric:tabular-nums}
+    .ghost-amount .frac{font-size:.8em;font-weight:600;opacity:.9;letter-spacing:.045em;margin-left:.06em}
+    .ghost-amount .unit{font-size:.78em;color:var(--muted);font-weight:500;margin-left:.35em;letter-spacing:.02em}
+    .status-value .ghost-amount .frac{font-size:.92em}
+    .history-table td,.history-table th{vertical-align:middle}
+    .chain-table{min-width:820px}
+    .block-hash{font-family:var(--mono);font-size:.75rem;line-height:1.55;color:var(--muted);word-break:break-all;overflow-wrap:anywhere;min-width:300px;max-width:380px}
+    .copy-hash{display:inline-flex;align-items:center;gap:4px;margin-top:4px;padding:3px 9px;background:var(--panel-2);border:1px solid var(--border-soft);border-radius:999px;color:var(--purple-text);font:600 .72rem var(--font-sans);cursor:pointer}
+    .copy-hash:hover{border-color:var(--purple);color:var(--text)}
     
     /* Metric Cards */
     .metric-card{background:var(--panel);border-radius:var(--radius-md);padding:20px;border:1px solid var(--border-soft);position:relative;transition:transform 200ms ease,box-shadow 200ms ease}
@@ -214,7 +220,7 @@
     <aside class="sidebar">
       <div class="sidebar-brand">
         <div class="sidebar-logo">
-          <svg viewBox="0 0 24 24"><path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.5L20 9v6l-8 4-8-4V9l8-4.5z"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.6c-4.5 0-7.4 3.3-7.4 7.9v10.1c1.7 0 2.2-2 3.7-2s2 2 3.7 2 2.1-2 3.7-2 2 2 3.7 2V10.5c0-4.6-2.9-7.9-7.4-7.9Z"/><circle cx="9.4" cy="11" r="1.35" fill="#7c3aed"/><circle cx="14.6" cy="11" r="1.35" fill="#7c3aed"/><path d="M10.2 14.6c.5.6 1.1.9 1.8.9s1.3-.3 1.8-.9" fill="none" stroke="#7c3aed" stroke-width="1.3" stroke-linecap="round"/></svg>
         </div>
         <div class="sidebar-title">
           <strong>GhostNode</strong>
@@ -228,7 +234,7 @@
           <span>Overview</span>
         </button>
         <button class="nav-item" data-tab="staking">
-          <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="12" cy="4.8" rx="7" ry="2.7"/><path d="M5 4.8v5.4c0 1.5 3.1 2.7 7 2.7s7-1.2 7-2.7V4.8"/><path d="M5 10.2v5.4c0 1.5 3.1 2.7 7 2.7s7-1.2 7-2.7v-5.4"/><path d="M5 15.6v3.6c0 1.5 3.1 2.7 7 2.7s7-1.2 7-2.7v-3.6"/></svg>
           <span>Staking</span>
         </button>
         <button class="nav-item" data-tab="history">
@@ -236,7 +242,7 @@
           <span>History</span>
         </button>
         <button class="nav-item" data-tab="system">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><rect x="10" y="10" width="4" height="4" rx="1"/><path d="M9 6.5v-3M12 6.5v-3M15 6.5v-3M9 20.5v-3M12 20.5v-3M15 20.5v-3M6.5 9h-3M6.5 12h-3M6.5 15h-3M20.5 9h-3M20.5 12h-3M20.5 15h-3"/></svg>
           <span>System</span>
         </button>
       </nav>
@@ -578,7 +584,7 @@
                 <div class="status-badge" id="chain-history-status">OK</div>
               </div>
               <div id="chain-history-table" style="margin-top:16px;overflow-x:auto">
-                <table class="history-table" style="width:100%;border-collapse:collapse;font-size:.85rem">
+                <table class="history-table chain-table" style="width:100%;border-collapse:collapse;font-size:.85rem">
                   <thead>
                     <tr style="border-bottom:1px solid var(--border-soft);text-align:left">
                       <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Height</th>
@@ -772,7 +778,7 @@
         <span>Overview</span>
       </button>
       <button class="bottom-nav-item" data-tab="staking">
-        <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="12" cy="4.8" rx="7" ry="2.7"/><path d="M5 4.8v5.4c0 1.5 3.1 2.7 7 2.7s7-1.2 7-2.7V4.8"/><path d="M5 10.2v5.4c0 1.5 3.1 2.7 7 2.7s7-1.2 7-2.7v-5.4"/><path d="M5 15.6v3.6c0 1.5 3.1 2.7 7 2.7s7-1.2 7-2.7v-3.6"/></svg>
         <span>Staking</span>
       </button>
       <button class="bottom-nav-item" data-tab="history">
@@ -780,7 +786,7 @@
         <span>History</span>
       </button>
       <button class="bottom-nav-item" data-tab="system">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><rect x="10" y="10" width="4" height="4" rx="1"/><path d="M9 6.5v-3M12 6.5v-3M15 6.5v-3M9 20.5v-3M12 20.5v-3M15 20.5v-3M6.5 9h-3M6.5 12h-3M6.5 15h-3M20.5 9h-3M20.5 12h-3M20.5 15h-3"/></svg>
         <span>System</span>
       </button>
     </div>
@@ -817,6 +823,13 @@
     }
     
     navItems.forEach(item => item.addEventListener('click', () => switchTab(item.dataset.tab)));
+    document.addEventListener('click', async event => {
+      const button = event.target.closest('[data-copy-hash]');
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.dataset.copyHash); button.textContent = 'Copied'; }
+      catch { button.textContent = 'Copy failed'; }
+      setTimeout(() => { button.textContent = 'Copy hash'; }, 1600);
+    });
     
     // Formatters
     const text = (value, fallback = 'N/A') => value === null || value === undefined || value === '' ? fallback : String(value);
@@ -869,7 +882,7 @@
     };
     const bytes = value => { if (value === null || value === undefined) return 'N/A'; const units=['B','KB','MB','GB','TB']; let n=value,u=0; while(n>=1024&&u<units.length-1){n/=1024;u++;} return `${groupedNumber(n, u?1:0)} ${units[u]}`; };
     const pct = (value, decimals=1) => value === null || value === undefined || !Number.isFinite(Number(value)) ? 'N/A' : `${groupedNumber(Number(value), decimals)}%`;
-    const humanLabel = value => ({WALLET_READY:'Ready',STAKING_MONITORING_READY:'Ready',WALLET_NOT_LOADED:'Not loaded',WALLET_STATUS_UNKNOWN:'Unknown',SUCCESS:'Success',MATURED:'Matured',IMMATURE:'Immature',COMPLETE:'Complete',PARTIAL:'Partial',UNKNOWN:'Unknown',ACTIVE:'Active','getblock+listtransactions+attribution':'Block + transactions',synthetic:'Synthetic'}[value] || (value ? /^[A-Z][A-Z0-9_]*$/.test(value) ? String(value).replace(/_/g,' ').toLowerCase().replace(/^./, c => c.toUpperCase()) : String(value) : 'Unknown'));
+    const humanLabel = value => ({WALLET_READY:'Ready',STAKING_MONITORING_READY:'Ready',WALLET_NOT_LOADED:'Not loaded',WALLET_STATUS_UNKNOWN:'Unknown',SUCCESS:'Success',MATURED:'Matured',IMMATURE:'Immature',COMPLETE:'Complete',PARTIAL:'Partial',UNKNOWN:'Unknown',ACTIVE:'Active','getblock+listtransactions+attribution':'Block + transactions','history_recovery:getblock+listtransactions+attribution':'Recovered history','getblock':'Block','gettransaction':'Wallet transaction','getrawtransaction':'Raw transaction','wallet-rpc':'Wallet',synthetic:'Synthetic'}[value] || (value ? /^[A-Z][A-Z0-9_]*$/.test(value) ? String(value).replace(/_/g,' ').toLowerCase().replace(/^./, c => c.toUpperCase()) : String(value) : 'Unknown'));
     const hideOkBadges = () => document.querySelectorAll('.status-badge').forEach(el => { el.style.display = el.textContent.trim() === 'OK' ? 'none' : ''; });
     
     // Update Staking Panel
@@ -967,7 +980,7 @@
           <tr style="border-bottom:1px solid var(--border-soft)">
             <td style="padding:12px 8px;font-family:var(--mono)">${escHtml(b.height)}</td>
             <td style="padding:12px 8px;font-family:var(--mono);font-size:.8rem">${escHtml(b.block_time_display || '—')}</td>
-            <td style="padding:12px 8px;font-family:var(--mono);font-size:.75rem;color:var(--muted)">${escHtml((b.hash || '').slice(0, 16))}…</td>
+            <td class="block-hash" style="padding:12px 8px">${escHtml(b.hash || '—')}${b.hash ? `<br><button type="button" class="copy-hash" data-copy-hash="${escHtml(b.hash)}" aria-label="Copy full block hash">Copy hash</button>` : ''}</td>
             <td style="padding:12px 8px"><span style="display:inline-flex;padding:4px 10px;border-radius:999px;font-size:.75rem;font-weight:600;background:rgba(182,255,0,.15);color:var(--mint)">${escHtml(humanLabel(b.active_label || 'ACTIVE'))}</span></td>
             <td style="padding:12px 8px;font-family:var(--mono)">${escHtml(b.tx_count_display ?? '—')}</td>
           </tr>
