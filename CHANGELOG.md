@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.4.10
+
+- Show GHOST rewards and balances at full eight-decimal precision in
+  the dashboard (staking weight, confirmed income, wallet balance,
+  reward summary, reward history, network and performance weights),
+  with a smaller fractional part so long amounts do not break cards
+  on desktop or mobile. Accounting and stored values are unchanged.
+- Replace the single reward progress bar with two labelled bars: time
+  since the last reward relative to the expected interval (capped at
+  100%, amber past the average) and the Poisson statistical chance
+  that a reward was due, explicitly not a countdown.
+
 ## 0.4.9
 
 - Fix visual audit findings: reward progress percent no longer overlaps

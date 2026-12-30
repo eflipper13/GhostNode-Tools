@@ -74,7 +74,7 @@ def test_overview_panel_renders_hero_and_metrics(page, dashboard_server):
     expect(overview.locator(".hero-panel")).to_be_visible()
     expect(overview.locator("#staking-status")).to_be_visible()
     expect(overview.locator("#expected-time")).to_be_visible()
-    expect(overview.locator(".progress-bar")).to_be_visible()
+    expect(overview.locator(".progress-bar")).to_have_count(2)
 
     metric_cards = overview.locator(".metric-card")
     expect(metric_cards).to_have_count(4)
@@ -536,6 +536,12 @@ def test_reward_progress_uses_probability_and_elapsed_label(page, dashboard_serv
     expect(page.locator("#progress-percent")).to_have_text("39%", timeout=7000)
     expect(page.locator("#progress-labels")).to_contain_text("Last reward 5,0 days")
     expect(page.locator("#progress-labels")).to_contain_text("avg every 10,0 days")
+    # Time bar is the linear elapsed/expected ratio, capped at 100%.
+    expect(page.locator("#reward-time-label")).to_have_text("5,0 / 10,0 days")
+    time_width = page.evaluate("() => document.querySelector('#reward-time-progress').style.width")
+    assert time_width == "50%", time_width
+    expect(page.locator("#panel-overview")).to_contain_text("Statistical chance a reward was due")
+    expect(page.locator("#panel-overview")).to_contain_text("not a countdown")
 
 
 def test_system_panel_shows_core_version_and_rounded_sync(page, dashboard_server):
