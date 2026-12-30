@@ -73,7 +73,9 @@
     .progress-bar{height:8px;background:rgba(113,101,139,.2);border-radius:4px;overflow:hidden;position:relative}
     .progress-fill{height:100%;background:linear-gradient(90deg,var(--purple) 0%,var(--mint) 100%);border-radius:4px;transition:width 500ms ease;position:relative}
     .progress-fill::after{content:'';position:absolute;right:-6px;top:50%;transform:translateY(-50%);width:12px;height:12px;border-radius:50%;background:white;box-shadow:0 0 8px rgba(182,255,0,.6)}
-    .progress-labels{display:flex;justify-content:space-between;margin-top:8px;font-size:.75rem;color:var(--muted)}
+    .progress-labels{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-size:.75rem;color:var(--muted)}
+    #progress-labels{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+    .progress-percent{flex:none;margin-left:auto;white-space:nowrap}
     .progress-percent{font-weight:600;color:var(--text)}
     
     /* Metric Cards */
@@ -88,7 +90,8 @@
     
     /* System Status Panel */
     .status-panel{background:var(--panel);border-radius:var(--radius-lg);padding:24px;border:1px solid var(--border-soft)}
-    .status-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+    .status-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:nowrap;margin-bottom:20px}
+    .status-header .status-badge{flex:none;white-space:nowrap}
     .status-header h2{font:600 .8rem var(--font-sans);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0;min-width:0}
     .status-badge{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:6px 12px;border-radius:999px;font:600 .75rem var(--font-sans);background:rgba(182,255,0,.1);color:var(--mint);border:1px solid rgba(182,255,0,.3)}
     .status-badge.warn{background:rgba(242,195,107,.12);color:var(--amber);border-color:rgba(242,195,107,.35)}
@@ -142,7 +145,9 @@
       #expected-time{font-size:14px}
       .metric-value{font-size:13px}
     }
-    .history-table{min-width:560px}
+    .history-table{min-width:0}
+    .history-table th,.history-table td{white-space:nowrap}
+    @media(max-width:760px){.history-table .col-optional{display:none}.history-table th,.history-table td{padding:10px 4px!important;font-size:.72rem}.history-table td:first-child{white-space:normal}.history-table th{white-space:normal}}
     
     /* Fit Overview on one screen (header stays outside the scroller) */
     @media(min-width:1024px) and (max-height:980px){
@@ -162,20 +167,23 @@
       .main-header{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 16px}
       .header-left{gap:2px;min-width:0}
       .header-title h1{font-size:1.05rem}
-      .header-meta{display:none}
+      .header-meta{display:block;font-size:.68rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw}
       .refresh-btn{width:auto;margin-left:auto;padding:8px 10px;font-size:.8rem}
-      .content{padding:10px 16px 6px}
+      .content{padding:10px 16px 24px}
       #panel-overview .panels-grid{gap:8px}
       #panel-overview .hero-panel{padding:10px 16px;gap:8px}
       #panel-overview .hero-section{gap:2px}
       #panel-overview .hero-note{display:none}
       #panel-overview .hero-value{font-size:1.25rem}
       #panel-overview .progress-container{margin-top:6px}
-      #panel-overview .metric-card{padding:8px 12px}
+      #panel-overview .metric-card{padding:6px 12px}
+      #panel-overview .hero-panel{padding:8px 16px}
       #panel-overview .metric-label{margin-bottom:2px}
       #panel-overview .status-panel{padding:8px 16px}
       #panel-overview .status-header{margin-bottom:6px}
-      #panel-overview .status-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 16px}
+      #panel-overview .status-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 20px}
+      #panel-overview .status-label{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+      #panel-overview .status-value{font-weight:600;color:var(--text)}
       #panel-overview .status-row{grid-template-columns:minmax(0,1fr);gap:1px;padding:4px 0}
       #panel-overview .status-value{justify-content:flex-start;text-align:left}
     }
@@ -447,12 +455,12 @@
                 <div class="metric-card">
                   <div class="metric-label">Confirmed</div>
                   <div class="metric-value" id="reward-confirmed">N/A</div>
-                  <div class="metric-sub">MATURED + COMPLETE</div>
+                  <div class="metric-sub">Matured + complete</div>
                 </div>
                 <div class="metric-card">
                   <div class="metric-label">Pending</div>
                   <div class="metric-value" id="reward-pending">N/A</div>
-                  <div class="metric-sub">IMMATURE</div>
+                  <div class="metric-sub">Immature</div>
                 </div>
                 <div class="metric-card">
                   <div class="metric-label">Orphaned</div>
@@ -499,7 +507,7 @@
                 </div>
                 <div class="status-row">
                   <div class="status-label">Data Source</div>
-                  <div class="status-value">SQLite staking_snapshots</div>
+                  <div class="status-value">Local snapshots</div>
                 </div>
                 <div class="status-row">
                   <div class="status-label">Min Weight</div>
@@ -528,14 +536,13 @@
                     <tr style="border-bottom:1px solid var(--border-soft);text-align:left">
                       <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Reward Time</th>
                       <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Wallet Reward</th>
-                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Block Reward</th>
                       <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Status</th>
-                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Completeness</th>
-                      <th style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Source</th>
+                      <th class="col-optional" style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Completeness</th>
+                      <th class="col-optional" style="padding:12px 8px;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em">Source</th>
                     </tr>
                   </thead>
                   <tbody id="reward-history-body">
-                    <tr><td colspan="6" style="padding:24px;text-align:center;color:var(--muted)">Loading reward history...</td></tr>
+                    <tr><td colspan="5" style="padding:24px;text-align:center;color:var(--muted)">Loading reward history...</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -624,7 +631,7 @@
                   <div class="status-value" id="outbound-peers">N/A</div>
                 </div>
                 <div class="status-row">
-                  <div class="status-label">Ping (min / avg / max)</div>
+                  <div class="status-label">Ping (min / median / max)</div>
                   <div class="status-value" id="ping-stats">N/A</div>
                 </div>
               </div>
@@ -795,7 +802,7 @@
       if (value === null || value === undefined || value === '') return 'N/A';
       const num = Number(value);
       if (!Number.isFinite(num)) return 'N/A';
-      return num.toLocaleString('pl-PL', {minimumFractionDigits: 0, maximumFractionDigits: decimals}).replace(/[\u00A0\u2009\u202F]/g, '\u202F');
+      return num.toLocaleString('pl-PL', {minimumFractionDigits: decimals, maximumFractionDigits: decimals}).replace(/[\u00A0\u2009\u202F]/g, '\u202F');
     };
     const atomicGhost = value => {
       if (value === null || value === undefined || value === '') return 'N/A';
@@ -805,7 +812,8 @@
       const digits = negative ? raw.slice(1) : raw;
       const padded = digits.padStart(9, '0');
       const whole = (padded.slice(0, -8) || '0').replace(/^0+(?=\d)/, '');
-      const fraction = padded.slice(-8).replace(/0+$/, '');
+      const fractionFull = padded.slice(-8).replace(/0+$/, '');
+      const fraction = whole === '0' ? fractionFull : fractionFull.slice(0, 4).replace(/0+$/, '');
       const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202F');
       return `${negative ? '-' : ''}${grouped}${fraction ? ',' + fraction : ''} GHOST`;
     };
@@ -815,7 +823,7 @@
       const days = Math.floor(n / 86400);
       const hours = Math.floor((n % 86400) / 3600);
       const minutes = Math.floor((n % 3600) / 60);
-      return `${(n / 86400).toFixed(1)} days (${days}d ${hours}h ${minutes}m)`;
+      return `${groupedNumber(n / 86400, 1)} days (${days}d ${hours}h ${minutes}m)`;
     };
     const seconds = value => {
       if (value === null || value === undefined) return 'N/A';
@@ -830,7 +838,10 @@
       const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
       return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
     };
-    const bytes = value => { if (value === null || value === undefined) return 'N/A'; const units=['B','KB','MB','GB','TB']; let n=value,u=0; while(n>=1024&&u<units.length-1){n/=1024;u++;} return `${n.toFixed(u?1:0)} ${units[u]}`; };
+    const bytes = value => { if (value === null || value === undefined) return 'N/A'; const units=['B','KB','MB','GB','TB']; let n=value,u=0; while(n>=1024&&u<units.length-1){n/=1024;u++;} return `${groupedNumber(n, u?1:0)} ${units[u]}`; };
+    const pct = (value, decimals=1) => value === null || value === undefined || !Number.isFinite(Number(value)) ? 'N/A' : `${groupedNumber(Number(value), decimals)}%`;
+    const humanLabel = value => ({WALLET_READY:'Ready',STAKING_MONITORING_READY:'Ready',WALLET_NOT_LOADED:'Not loaded',WALLET_STATUS_UNKNOWN:'Unknown',SUCCESS:'Success',MATURED:'Matured',IMMATURE:'Immature',COMPLETE:'Complete',PARTIAL:'Partial',UNKNOWN:'Unknown',ACTIVE:'Active','getblock+listtransactions+attribution':'Block + transactions',synthetic:'Synthetic'}[value] || (value ? /^[A-Z][A-Z0-9_]*$/.test(value) ? String(value).replace(/_/g,' ').toLowerCase().replace(/^./, c => c.toUpperCase()) : String(value) : 'Unknown'));
+    const hideOkBadges = () => document.querySelectorAll('.status-badge').forEach(el => { el.style.display = el.textContent.trim() === 'OK' ? 'none' : ''; });
     
     // Update Staking Panel
     function updateStaking(snapshot) {
@@ -844,23 +855,23 @@
       document.getElementById('staking-enabled').textContent = staking.enabled ? 'Yes' : 'No';
       document.getElementById('network-weight').innerHTML = staking.network_weight ? atomicGhost(staking.network_weight).replace(' GHOST', '') + '<span class="unit">GHOST</span>' : 'N/A';
       document.getElementById('staking-difficulty').textContent = staking.difficulty ? groupedNumber(staking.difficulty, 2) : 'N/A';
-      document.getElementById('year-reward').textContent = staking.percent_year_reward ? `${staking.percent_year_reward}% (not guaranteed APY)` : 'N/A';
+      document.getElementById('year-reward').textContent = staking.percent_year_reward ? `${pct(staking.percent_year_reward, 0)} (not guaranteed APY)` : 'N/A';
       document.getElementById('min-stake-depth').textContent = staking.minstakeabledepth || 'N/A';
       
       // Wallet snapshot
-      document.getElementById('wallet-readiness').textContent = wallet.readiness || 'Unknown';
+      document.getElementById('wallet-readiness').textContent = humanLabel(wallet.readiness);
       document.getElementById('wallet-name').textContent = wallet.wallet_name || 'N/A';
       document.getElementById('wallet-balance').innerHTML = wallet.total_balance_atomic ? atomicGhost(wallet.total_balance_atomic).replace(' GHOST', '') + '<span class="unit">GHOST</span>' : 'N/A';
       document.getElementById('wallet-loaded').textContent = wallet.loaded === true ? 'Yes' : wallet.loaded === false ? 'No' : 'N/A';
       document.getElementById('wallet-encryption').textContent = wallet.encryption || 'N/A';
-      document.getElementById('wallet-readiness-value').textContent = wallet.readiness || 'N/A';
+      document.getElementById('wallet-readiness-value').textContent = humanLabel(wallet.readiness);
       
       // Probabilities
       const intelligence = staking.intelligence || {};
-      document.getElementById('wallet-share').textContent = intelligence.wallet_share_percent ? `${intelligence.wallet_share_percent.toFixed(4)}%` : 'N/A';
-      document.getElementById('prob-24h').textContent = intelligence.probability_24h_percent ? `${intelligence.probability_24h_percent.toFixed(2)}%` : 'N/A';
-      document.getElementById('prob-7d').textContent = intelligence.probability_7d_percent ? `${intelligence.probability_7d_percent.toFixed(2)}%` : 'N/A';
-      document.getElementById('prob-30d').textContent = intelligence.probability_30d_percent ? `${intelligence.probability_30d_percent.toFixed(2)}%` : 'N/A';
+      document.getElementById('wallet-share').textContent = intelligence.wallet_share_percent ? pct(intelligence.wallet_share_percent, 4) : 'N/A';
+      document.getElementById('prob-24h').textContent = intelligence.probability_24h_percent ? pct(intelligence.probability_24h_percent, 2) : 'N/A';
+      document.getElementById('prob-7d').textContent = intelligence.probability_7d_percent ? pct(intelligence.probability_7d_percent, 2) : 'N/A';
+      document.getElementById('prob-30d').textContent = intelligence.probability_30d_percent ? pct(intelligence.probability_30d_percent, 2) : 'N/A';
       
       // Reward summary
       document.getElementById('reward-confirmed').innerHTML = overview.confirmed !== undefined ? atomicGhost(overview.confirmed).replace(' GHOST', '') + '<span class="unit">GHOST</span>' : 'N/A';
@@ -903,16 +914,15 @@
       // Reward history table (extended with block reward and source)
       const tbody = document.getElementById('reward-history-body');
       if (rewards.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--muted)">No reward history available</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" style="padding:24px;text-align:center;color:var(--muted)">No reward history available</td></tr>';
       } else {
         tbody.innerHTML = rewards.slice(0, 20).map(r => `
           <tr style="border-bottom:1px solid var(--border-soft)">
             <td style="padding:12px 8px;font-family:var(--mono);font-size:.8rem">${localDate(r.event_time)}</td>
             <td style="padding:12px 8px;font-family:var(--mono);font-weight:600">${atomicGhost(r.wallet_reward_atomic)}</td>
-            <td style="padding:12px 8px;font-family:var(--mono)">${atomicGhost(r.block_reward_atomic)}</td>
-            <td style="padding:12px 8px"><span style="display:inline-flex;padding:4px 10px;border-radius:999px;font-size:.75rem;font-weight:600;background:${r.status === 'MATURED' ? 'rgba(182,255,0,.15)' : 'rgba(242,195,107,.15)'};color:${r.status === 'MATURED' ? 'var(--mint)' : 'var(--amber)'}">${escHtml(r.status || 'UNKNOWN')}</span></td>
-            <td style="padding:12px 8px;font-size:.8rem;color:var(--muted)">${escHtml(r.data_completeness || 'UNKNOWN')}</td>
-            <td style="padding:12px 8px;font-size:.75rem;color:var(--muted);font-family:var(--mono)">${escHtml(r.source_rpc || '—')}</td>
+            <td style="padding:12px 8px"><span style="display:inline-flex;padding:4px 10px;border-radius:999px;font-size:.75rem;font-weight:600;background:${r.status === 'MATURED' ? 'rgba(182,255,0,.15)' : 'rgba(242,195,107,.15)'};color:${r.status === 'MATURED' ? 'var(--mint)' : 'var(--amber)'}">${escHtml(humanLabel(r.status))}</span></td>
+            <td class="col-optional" style="padding:12px 8px;font-size:.8rem;color:var(--muted)">${escHtml(humanLabel(r.data_completeness))}</td>
+            <td class="col-optional" style="padding:12px 8px;font-size:.75rem;color:var(--muted)">${escHtml(r.source_rpc ? humanLabel(r.source_rpc) : '—')}</td>
           </tr>
         `).join('');
       }
@@ -929,7 +939,7 @@
             <td style="padding:12px 8px;font-family:var(--mono)">${escHtml(b.height)}</td>
             <td style="padding:12px 8px;font-family:var(--mono);font-size:.8rem">${escHtml(b.block_time_display || '—')}</td>
             <td style="padding:12px 8px;font-family:var(--mono);font-size:.75rem;color:var(--muted)">${escHtml((b.hash || '').slice(0, 16))}…</td>
-            <td style="padding:12px 8px"><span style="display:inline-flex;padding:4px 10px;border-radius:999px;font-size:.75rem;font-weight:600;background:rgba(182,255,0,.15);color:var(--mint)">${escHtml(b.active_label || 'ACTIVE')}</span></td>
+            <td style="padding:12px 8px"><span style="display:inline-flex;padding:4px 10px;border-radius:999px;font-size:.75rem;font-weight:600;background:rgba(182,255,0,.15);color:var(--mint)">${escHtml(humanLabel(b.active_label || 'ACTIVE'))}</span></td>
             <td style="padding:12px 8px;font-family:var(--mono)">${escHtml(b.tx_count_display ?? '—')}</td>
           </tr>
         `).join('');
@@ -950,7 +960,7 @@
       document.getElementById('chain-height').textContent = groupedNumber(blockchain.blocks);
       document.getElementById('chain-headers').textContent = groupedNumber(blockchain.headers);
       const syncPct = blockchain.verification_progress != null ? blockchain.verification_progress * 100 : null;
-      document.getElementById('sync-progress').textContent = syncPct == null ? 'N/A' : (syncPct >= 99.995 ? '100%' : `${syncPct.toFixed(2)}%`);
+      document.getElementById('sync-progress').textContent = syncPct == null ? 'N/A' : (syncPct >= 99.995 ? '100%' : pct(syncPct, 2));
       document.getElementById('ibd-status').textContent = blockchain.initial_block_download ? 'Yes' : 'No';
       document.getElementById('core-version').textContent = d.status?.data?.network?.version || network.version || 'N/A';
       
@@ -960,7 +970,7 @@
       document.getElementById('inbound-peers').textContent = connections.inbound || 0;
       document.getElementById('outbound-peers').textContent = connections.outbound || 0;
       const ping = network.ping_summary || {};
-      document.getElementById('ping-stats').textContent = ping.min_ms ? `${ping.min_ms} / ${ping.avg_ms} / ${ping.max_ms} ms` : 'N/A';
+      document.getElementById('ping-stats').textContent = ping.min_ms != null ? `${groupedNumber(ping.min_ms, 0)} / ${groupedNumber(ping.median_ms ?? ping.avg_ms, 0)} / ${groupedNumber(ping.max_ms, 0)} ms` : 'N/A';
       
       // Host system
       document.getElementById('hostname').textContent = system.hostname || 'N/A';
@@ -968,18 +978,18 @@
       document.getElementById('host-uptime').textContent = seconds(system.uptime?.seconds);
       
       const cpu = system.cpu?.usage_percent || 0;
-      document.getElementById('host-cpu').textContent = `${cpu.toFixed(1)}%`;
+      document.getElementById('host-cpu').textContent = pct(cpu, 1);
       document.getElementById('host-cpu-progress').style.width = `${cpu}%`;
       
       const memory = system.memory || {};
       const memUsed = memory.used?.bytes || 0;
       const memTotal = memory.total?.bytes || 1;
-      document.getElementById('memory-usage').textContent = `${(memUsed / 1073741824).toFixed(1)} GB / ${(memTotal / 1073741824).toFixed(1)} GB (${((memUsed / memTotal) * 100).toFixed(1)}%)`;
+      document.getElementById('memory-usage').textContent = `${groupedNumber(memUsed / 1073741824, 1)} GB / ${groupedNumber(memTotal / 1073741824, 1)} GB (${pct((memUsed / memTotal) * 100, 1)})`;
       
       const disk = system.disk || {};
       const diskUsed = disk.used?.bytes || 0;
       const diskTotal = disk.total?.bytes || 1;
-      document.getElementById('disk-usage').textContent = `${(diskUsed / 1073741824).toFixed(1)} GB / ${(diskTotal / 1073741824).toFixed(1)} GB (${((diskUsed / diskTotal) * 100).toFixed(1)}%)`;
+      document.getElementById('disk-usage').textContent = `${groupedNumber(diskUsed / 1073741824, 1)} GB / ${groupedNumber(diskTotal / 1073741824, 1)} GB (${pct((diskUsed / diskTotal) * 100, 1)})`;
       
       // Service
       document.getElementById('service-name').textContent = service.service || 'ghost-core.service';
@@ -989,7 +999,7 @@
       // Collector health
       const collector = endpointStates.collector.data?.data || {};
       const run = collector.last_run || {};
-      document.getElementById('collector-health-status-value').textContent = run.status || 'N/A';
+      document.getElementById('collector-health-status-value').textContent = run.status ? humanLabel(run.status) : 'N/A';
       document.getElementById('collector-last-run').textContent = run.finished_at ? localDate(run.finished_at) : 'N/A';
       document.getElementById('collector-last-success').textContent = collector.last_successful_run?.finished_at ? localDate(collector.last_successful_run.finished_at) : 'N/A';
       document.getElementById('collector-last-height').textContent = collector.chain_state?.last_scanned_height || 'N/A';
@@ -1073,7 +1083,7 @@
       
       const collectorData = endpointStates.collector.data?.data || {};
       const collectorRun = collectorData.last_run?.status || '';
-      document.getElementById('collector-status').textContent = collectorRun || 'Unknown';
+      document.getElementById('collector-status').textContent = collectorRun ? humanLabel(collectorRun) : 'Unknown';
       document.getElementById('collector-status').style.color = collectorRun === 'SUCCESS' ? 'var(--text)' : 'var(--amber)';
       
       const sqliteIntegrity = collectorData.sqlite_integrity || '';
@@ -1090,7 +1100,7 @@
       document.getElementById('uptime-value').textContent = seconds(uptime);
       
       const cpu = system.cpu?.usage_percent || 0;
-      document.getElementById('cpu-value').textContent = `${cpu.toFixed(0)}%`;
+      document.getElementById('cpu-value').textContent = pct(cpu, 1);
       document.getElementById('cpu-progress').style.width = `${cpu}%`;
       
       // Header meta
@@ -1112,6 +1122,7 @@
       updateStaking(snapshot);
       updateHistory(snapshot);
       updateSystem(snapshot);
+      hideOkBadges();
     }
     
     // Fetch helpers

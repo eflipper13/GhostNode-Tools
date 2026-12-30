@@ -1,3 +1,4 @@
+from statistics import median
 from typing import Any
 
 from ghostnode.collectors.rpc import _call
@@ -39,6 +40,7 @@ def collect_network(config: Config) -> Result:
         data["ping_summary"] = {
             "min_ms": round(min(pings), 2) if pings else None,
             "avg_ms": round(sum(pings) / len(pings), 2) if pings else None,
+            "median_ms": round(median(pings), 2) if pings else None,
             "max_ms": round(max(pings), 2) if pings else None,
         }
         data["protocol_versions"] = protocols

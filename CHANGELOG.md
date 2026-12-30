@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.4.9
+
+- Fix visual audit findings: reward progress percent no longer overlaps
+  its label on desktop; reward history table fits mobile (optional
+  columns hidden, dates do not wrap, always-empty Block Reward column
+  removed); Overview and System CPU use the same value and format.
+- Unify number formatting to pl-PL (decimal comma), cap GHOST amounts
+  at four decimal places in the UI, show human-readable status labels
+  instead of raw enums, hide redundant OK badges, keep card badges in
+  the top-right corner on mobile, add bottom clearance above the
+  mobile navigation, and show data freshness in the mobile header.
+- Network ping summary now includes `median_ms`; the dashboard shows
+  min / median / max. No database, RPC, or reward-accounting changes.
+
 ## 0.4.8
 
 - Make inactive navigation icons visible on desktop and mobile:
