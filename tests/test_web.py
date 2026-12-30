@@ -83,8 +83,8 @@ async def test_only_selected_signal_favicon_is_served_by_the_application():
     assert signal.headers["content-type"].startswith("image/svg+xml")
     assert signal.headers["cache-control"] == "no-cache, must-revalidate"
     assert signal.content == (web.BASE_DIR / "static" / "favicon-concept-3.svg").read_bytes()
-    assert 'stroke="#B59AFF"' in signal.text
-    assert 'fill="#B6FF00"' in signal.text
+    assert 'fill="#7C3AED"' in signal.text
+    assert 'fill="#F1EEFA"' in signal.text
 
 
 @pytest.mark.anyio
@@ -331,7 +331,7 @@ def test_dashboard_tables_escape_interpolated_fields():
         "humanLabel(r.source_rpc)",
         "escHtml(b.height)",
         "escHtml(b.block_time_display",
-        "escHtml((b.hash",
+        "escHtml(b.hash",
         "escHtml(humanLabel(b.active_label",
         "escHtml(b.tx_count_display",
     ):
@@ -402,3 +402,23 @@ def test_dashboard_mobile_layout_collapses_sidebar_grid_column():
     assert "env(safe-area-inset-bottom" in template
     assert ".bottom-nav-item svg{width:20px;height:20px;fill:currentColor}" in template
     assert "padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))" in template
+
+
+def test_dashboard_ghost_mark_icons_full_hash_and_source_labels():
+    template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
+    # Sidebar logo is a ghost (eyes + smile), not the old hexagon.
+    assert 'M12 2L2 7v10l10 5 10-5V7L12 2z' not in template
+    assert 'cx="9.4" cy="11"' in template
+    # Staking = stacked coins, System = CPU, in sidebar and bottom nav.
+    assert template.count('<ellipse cx="12" cy="4.8"') == 2
+    assert template.count('<rect x="6.5" y="6.5" width="11" height="11"') == 2
+    # Full block hash with copy button, never truncated.
+    assert ".slice(0, 16)" not in template
+    assert 'class="block-hash"' in template
+    assert "data-copy-hash" in template
+    assert "navigator.clipboard.writeText" in template
+    # Recovered-history source gets a human label.
+    assert "'history_recovery:getblock+listtransactions+attribution':'Recovered history'" in template
+    # Fraction digits stay readable: tabular numerals, larger fraction.
+    assert "font-variant-numeric:tabular-nums" in template
+    assert ".ghost-amount .frac{font-size:.8em" in template

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 0.4.11
+
+- Replace the sidebar hexagon with a ghost mark and redraw the favicon
+  as a filled ghost on the purple tile, readable at tab size. Give the
+  Staking navigation a stacked-coins icon and System a CPU icon, on
+  desktop and mobile.
+- Make the eight-decimal GHOST fraction easier to read: larger
+  fractional digits with tabular numerals and letter spacing, in the
+  wallet balance, reward history and every other amount. Full
+  precision and accounting are unchanged.
+- Show the full block hash in Chain History with wrapping monospace
+  formatting and a copy button, instead of a truncated prefix.
+- Label recovered-history reward sources in plain language instead of
+  the raw `history_recovery:...` RPC string.
+
 ## 0.4.10
 
 - Show GHOST rewards and balances at full eight-decimal precision in
