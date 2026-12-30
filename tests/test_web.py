@@ -421,4 +421,5 @@ def test_dashboard_ghost_mark_icons_full_hash_and_source_labels():
     assert "'history_recovery:getblock+listtransactions+attribution':'Recovered history'" in template
     # Fraction digits stay readable: tabular numerals, larger fraction.
     assert "font-variant-numeric:tabular-nums" in template
-    assert ".ghost-amount .frac{font-size:.8em" in template
+    assert ".ghost-amount .frac{font-size:.88em" in template
+    assert '.nav-item svg[fill="none"]' in template

@@ -28,6 +28,7 @@
     .nav-item:hover{background:rgba(181,154,255,.08);color:var(--text)}
     .nav-item.active{background:rgba(181,154,255,.15);color:var(--text);border-left:3px solid var(--purple);padding-left:13px}
     .nav-item svg{width:20px;height:20px;flex:none;opacity:.7;fill:currentColor}
+    .nav-item svg[fill="none"],.bottom-nav-item svg[fill="none"]{fill:none}
     .nav-item.active svg{opacity:1}
     
     /* Sidebar Status */
@@ -83,9 +84,9 @@
     .progress-note{margin-top:4px;font-size:.72rem;color:var(--muted)}
     .progress-fill.overdue{background:linear-gradient(90deg,var(--purple) 0%,var(--amber) 100%)}
     .ghost-amount{white-space:nowrap;font-variant-numeric:tabular-nums}
-    .ghost-amount .frac{font-size:.8em;font-weight:600;opacity:.9;letter-spacing:.045em;margin-left:.06em}
+    .ghost-amount .frac{font-size:.88em;font-weight:600;opacity:.78;letter-spacing:.045em;margin-left:.06em}
     .ghost-amount .unit{font-size:.78em;color:var(--muted);font-weight:500;margin-left:.35em;letter-spacing:.02em}
-    .status-value .ghost-amount .frac{font-size:.92em}
+    .status-value .ghost-amount .frac{font-size:.95em}
     .history-table td,.history-table th{vertical-align:middle}
     .chain-table{min-width:820px}
     .block-hash{font-family:var(--mono);font-size:.75rem;line-height:1.55;color:var(--muted);word-break:break-all;overflow-wrap:anywhere;min-width:300px;max-width:380px}
