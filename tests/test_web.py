@@ -135,7 +135,8 @@ def test_atomic_money_formatter_preserves_exact_small_values():
     formatter = template[start:end]
     assert "Number(value)" not in formatter
     assert "padStart(9" in formatter
-    assert "replace(/0+$/" in formatter
+    assert "slice(-8)" in formatter
+    assert "slice(0, 4)" not in formatter
     assert "fraction" in formatter
 
 
@@ -209,6 +210,9 @@ def test_dashboard_keeps_atomic_format_and_financial_labels():
     formatter = template[template.index("const atomicGhost ="):template.index("const expected =")]
     assert "Number(value)" not in formatter
     assert "padStart(9" in formatter
+    assert "atomicGhostHtml" in template
+    assert "reward-time-progress" in template
+    assert "Statistical chance a reward was due" in template
 
 
 def test_dashboard_keeps_existing_read_only_data_endpoints():
@@ -347,7 +351,7 @@ def test_dashboard_collector_status_reads_nested_payload():
 def test_dashboard_reward_progress_and_system_details_are_truthful():
     template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
     # Reward progress: Poisson CDF of elapsed time, truthful elapsed label.
-    assert "Math.exp(-elapsedSeconds / Number(expectedTime))" in template
+    assert "Math.exp(-elapsedSeconds / expectedSeconds)" in template
     assert "`Last reward ${expected(elapsedSeconds)} ago" in template
     assert "`Since last reward · ${expected(expectedTime)} expected`" not in template
     # Sync progress rounds to 100% when essentially complete.
@@ -373,11 +377,11 @@ def test_dashboard_nav_icons_and_panel_borders_are_visible():
 def test_dashboard_overview_fits_one_screen():
     template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
     assert "height:100dvh" in template
-    assert "@media(min-width:1024px) and (max-height:980px)" in template
+    assert "@media(min-width:1024px) and (max-height:1100px)" in template
     assert "#panel-overview .status-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))" in template
     assert ".main-header{display:flex;flex:none" in template
-    assert ".content{padding:10px 16px 24px}" in template
-    assert "#panel-overview .panels-grid{gap:8px}" in template
+    assert ".content{padding:6px 16px 24px}" in template
+    assert "#panel-overview .panels-grid{gap:6px}" in template
 
 
 def test_dashboard_staking_weight_and_confirmed_cards_have_no_captions():
