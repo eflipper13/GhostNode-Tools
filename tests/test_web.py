@@ -121,7 +121,7 @@ async def test_missing_values_render_as_na(monkeypatch):
 def test_template_has_safe_nested_rendering_and_units():
     template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
     assert "[object Object]" not in template
-    assert "toFixed" in template
+    assert "groupedNumber" in template
     assert "N/A" in template
     assert "Disk" in template or "Memory" in template
     assert "History" in template
@@ -322,13 +322,13 @@ def test_dashboard_tables_escape_interpolated_fields():
     template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
     assert "const escHtml =" in template
     for token in (
-        "escHtml(r.status",
-        "escHtml(r.data_completeness",
-        "escHtml(r.source_rpc",
+        "escHtml(humanLabel(r.status)",
+        "escHtml(humanLabel(r.data_completeness)",
+        "humanLabel(r.source_rpc)",
         "escHtml(b.height)",
         "escHtml(b.block_time_display",
         "escHtml((b.hash",
-        "escHtml(b.active_label",
+        "escHtml(humanLabel(b.active_label",
         "escHtml(b.tx_count_display",
     ):
         assert token in template, token
@@ -376,7 +376,7 @@ def test_dashboard_overview_fits_one_screen():
     assert "@media(min-width:1024px) and (max-height:980px)" in template
     assert "#panel-overview .status-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))" in template
     assert ".main-header{display:flex;flex:none" in template
-    assert ".content{padding:10px 16px 6px}" in template
+    assert ".content{padding:10px 16px 24px}" in template
     assert "#panel-overview .panels-grid{gap:8px}" in template
 
 

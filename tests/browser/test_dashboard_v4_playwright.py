@@ -97,8 +97,8 @@ def test_overview_renders_synthetic_data_correctly(page, dashboard_server):
     # Synthetic fixture: connections.total = 8
     expect(overview.locator("#peers")).to_contain_text("8")
 
-    # Synthetic fixture: cpu.usage_percent = 12.5 → toFixed(0) rounds to 13%
-    expect(overview.locator("#cpu-value")).to_contain_text("13")
+    # Synthetic fixture: cpu.usage_percent = 12.5, pl-PL format
+    expect(overview.locator("#cpu-value")).to_have_text("12,5%")
 
     # Synthetic fixture: uptime.seconds = 3600 → 0d 1h 0m
     expect(overview.locator("#uptime-value")).to_contain_text("0d")
@@ -143,9 +143,9 @@ def test_history_panel_renders_sections(page, dashboard_server):
     page.locator("[data-tab='history']").first.click()
     expect(page.locator("#panel-history")).to_be_visible()
 
-    expect(page.locator("#performance-status")).to_be_visible()
+    expect(page.locator("#performance-status")).to_be_hidden()  # OK badges hidden
     expect(page.locator("#snapshots-count")).to_be_visible()
-    expect(page.locator("#reward-history-status")).to_be_visible()
+    expect(page.locator("#reward-history-status")).to_be_hidden()
     expect(page.locator("#reward-history-body")).to_be_visible()
 
 
@@ -348,11 +348,11 @@ def test_endpoint_failure_keeps_stale_rewards_and_marks_status(page, dashboard_s
     rows = page.locator("#reward-history-body tr")
     expect(rows.first).to_be_visible()
     before = rows.first.inner_text()
-    assert "MATURED" in before
+    assert "Matured" in before
     dashboard_server.state.failures.add("rewards")
     page.locator("#refresh-btn").click()
     expect(page.locator("#api-status-text")).to_have_text("Stale data", timeout=7000)
-    expect(rows.first).to_contain_text("MATURED")
+    expect(rows.first).to_contain_text("Matured")
     assert rows.first.inner_text() == before
 
 
@@ -483,7 +483,7 @@ def test_overview_collector_and_database_status_are_truthful(page, dashboard_ser
     """Collector/Database rows read the collector payload correctly (not Unknown)."""
     wait_for_dashboard(page)
     page.set_viewport_size({"width": 1920, "height": 1080})
-    expect(page.locator("#collector-status")).to_have_text("SUCCESS")
+    expect(page.locator("#collector-status")).to_have_text("Success")
     expect(page.locator("#database-status")).to_have_text("Healthy")
     expect(page.locator("#system-status-badge")).to_have_text("All systems operational")
     expect(page.locator("#system-status-badge")).not_to_have_class("warn")
@@ -534,8 +534,8 @@ def test_reward_progress_uses_probability_and_elapsed_label(page, dashboard_serv
     page.locator("#refresh-btn").click()
     # 1 - exp(-5/10) = 39.3% -> 39% (the old linear ratio would show 50%).
     expect(page.locator("#progress-percent")).to_have_text("39%", timeout=7000)
-    expect(page.locator("#progress-labels")).to_contain_text("Last reward 5.0 days")
-    expect(page.locator("#progress-labels")).to_contain_text("avg every 10.0 days")
+    expect(page.locator("#progress-labels")).to_contain_text("Last reward 5,0 days")
+    expect(page.locator("#progress-labels")).to_contain_text("avg every 10,0 days")
 
 
 def test_system_panel_shows_core_version_and_rounded_sync(page, dashboard_server):
@@ -594,3 +594,33 @@ def test_visual_screenshots_all_panels_and_viewports(page, dashboard_server):
                 path=str(VISUAL_ARTIFACTS / f"{label}_{panel}.png"),
                 full_page=True,
             )
+
+
+def test_visual_audit_critical_fixes(page, dashboard_server):
+    """Regression: progress label overlap, mobile history fit, CPU parity."""
+    wait_for_dashboard(page)
+    page.set_viewport_size({"width": 1280, "height": 900})
+    page.wait_for_timeout(500)
+    overlap = page.evaluate("""() => {
+      const label = document.querySelector('#progress-labels').getBoundingClientRect();
+      const pct = document.querySelector('#progress-percent').getBoundingClientRect();
+      return label.right > pct.left + 1 && label.bottom > pct.top && pct.bottom > label.top;
+    }""")
+    assert overlap is False
+    # CPU parity between Overview and System (same snapshot, same format)
+    overview_cpu = page.locator("#cpu-value").inner_text()
+    page.locator(".sidebar-nav .nav-item[data-tab='system']").click()
+    expect(page.locator("#panel-system")).to_be_visible()
+    assert page.locator("#host-cpu").inner_text() == overview_cpu
+    # Mobile history table fits without horizontal clipping of visible cells
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.locator(".bottom-nav-item[data-tab='history']").click()
+    expect(page.locator("#panel-history")).to_be_visible()
+    page.wait_for_timeout(500)
+    clipped = page.evaluate("""() => {
+      const table = document.querySelector('#reward-history-table table');
+      const wrap = document.querySelector('#reward-history-table');
+      return table.scrollWidth > wrap.clientWidth + 1;
+    }""")
+    assert clipped is False
+    expect(page.locator("#panel-history")).not_to_contain_text("Block Reward")

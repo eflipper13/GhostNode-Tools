@@ -27,7 +27,7 @@ def test_network_peer_analysis_masks_addresses(monkeypatch):
     assert result.data["peer_count"] == 1
     assert result.data["peers"][0]["ping_time_ms"] == 125.0
     assert result.data["peers"][0]["connection_type"] == "outbound-full-relay"
-    assert result.data["ping_summary"] == {"min_ms": 125.0, "avg_ms": 125.0, "max_ms": 125.0}
+    assert result.data["ping_summary"] == {"min_ms": 125.0, "avg_ms": 125.0, "median_ms": 125.0, "max_ms": 125.0}
     assert "203.0.113" not in json.dumps(result.as_dict())
 
 
