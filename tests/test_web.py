@@ -380,8 +380,8 @@ def test_dashboard_overview_fits_one_screen():
     assert "@media(min-width:1024px) and (max-height:1100px)" in template
     assert "#panel-overview .status-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))" in template
     assert ".main-header{display:flex;flex:none" in template
-    assert ".content{padding:10px 16px 24px}" in template
-    assert "#panel-overview .panels-grid{gap:8px}" in template
+    assert ".content{padding:6px 16px 24px}" in template
+    assert "#panel-overview .panels-grid{gap:6px}" in template
 
 
 def test_dashboard_staking_weight_and_confirmed_cards_have_no_captions():
