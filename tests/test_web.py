@@ -377,7 +377,7 @@ def test_dashboard_nav_icons_and_panel_borders_are_visible():
 def test_dashboard_overview_fits_one_screen():
     template = (web.BASE_DIR / "templates" / "dashboard.html").read_text()
     assert "height:100dvh" in template
-    assert "@media(min-width:1024px) and (max-height:980px)" in template
+    assert "@media(min-width:1024px) and (max-height:1100px)" in template
     assert "#panel-overview .status-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))" in template
     assert ".main-header{display:flex;flex:none" in template
     assert ".content{padding:10px 16px 24px}" in template
