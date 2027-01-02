@@ -12,7 +12,7 @@
 | `GHOSTNODE_DASHBOARD_LAN_ADDRESS` | unset | One assigned private LAN IPv4 address; never a wildcard |
 | `GHOSTNODE_DASHBOARD_PORT` | `44678` | Unprivileged dashboard TCP port |
 | `GHOSTNODE_DASHBOARD_LAN_AUTH_MODE` | `token_required` | `token_required` or explicitly reviewed `trusted_lan` |
-| `GHOSTNODE_DASHBOARD_TOKEN_FILE` | unset | Private file containing the LAN bearer token |
+| `GHOSTNODE_DASHBOARD_TOKEN_FILE` | unset | Owner-only (e.g. `0600`) file containing the LAN bearer token; group/other-accessible files are refused |
 | `GHOSTNODE_NETWORK_CONFIG` | `~/.config/ghostnode-tools/network.json` | Private atomically written non-secret settings |
 
 The dashboard always includes `127.0.0.1`. In `localhost_lan` mode it adds
