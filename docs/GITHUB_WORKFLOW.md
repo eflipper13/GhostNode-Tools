@@ -15,6 +15,10 @@ reaches production. The principles are fixed:
 ## 1. Branch and commits
 
 1. Branch from `origin/main`, e.g. `fix/<topic>` or `release/<version>`.
+   Enable the pre-commit scanners once per clone (`pre-commit install`
+   or `git config core.hooksPath .githooks`); they reject staged
+   secret-like or personal literals before commit, and CI re-runs the
+   same scanners over the whole tracked tree.
 2. Make logical commits (implementation, then release metadata as its own
    commit). After each commit: run the targeted tests for the touched
    subsystem and `git diff --check`.

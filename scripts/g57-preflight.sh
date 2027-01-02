@@ -2,7 +2,7 @@
 clear
 set -u
 
-# Read-only production preflight. Run from an SSH session as etcmc.
+# Read-only production preflight. Run from an SSH session as the operator account.
 PROJECT_DIR="${GHOSTNODE_PROJECT_DIR:-$(pwd)}"
 CLI="${GHOSTNODE_CLI_PATH:-ghost-cli}"
 DATADIR="${GHOSTNODE_DATADIR:-$HOME/.ghost}"

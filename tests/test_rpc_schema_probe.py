@@ -20,7 +20,7 @@ def test_schema_probe_redacts_scalars_and_reports_shapes(tmp_path):
     assert syntax.returncode == 0, syntax.stderr
     result = subprocess.run(
         ["bash", str(script)],
-        env={**os.environ, "GHOSTNODE_CLI_PATH": str(cli), "GHOSTNODE_DATADIR": str(tmp_path)},
+        env={**os.environ, "GHOSTNODE_CLI_PATH": str(cli), "GHOSTNODE_DATADIR": str(tmp_path), "GHOSTNODE_PROBE_BLOCK_HASH": "a1" * 32, "GHOSTNODE_PROBE_STAKE_TXID": "b2" * 32, "GHOSTNODE_PROBE_WALLET_TXID": "c3" * 32, "GHOSTNODE_PROBE_PREV_TXID": "d4" * 32},
         capture_output=True,
         text=True,
         check=False,
@@ -49,7 +49,7 @@ def test_schema_probe_classifies_address_txout_and_all_vouts(tmp_path):
     script = Path(__file__).parents[1] / "scripts/g5735a-rpc-schema.sh"
     result = subprocess.run(
         ["bash", str(script)],
-        env={**os.environ, "GHOSTNODE_CLI_PATH": str(cli), "GHOSTNODE_DATADIR": str(tmp_path),
+        env={**os.environ, "GHOSTNODE_CLI_PATH": str(cli), "GHOSTNODE_DATADIR": str(tmp_path), "GHOSTNODE_PROBE_BLOCK_HASH": "a1" * 32, "GHOSTNODE_PROBE_STAKE_TXID": "b2" * 32, "GHOSTNODE_PROBE_WALLET_TXID": "c3" * 32, "GHOSTNODE_PROBE_PREV_TXID": "d4" * 32, 
              "GHOSTNODE_OWN_ADDRESS": "own", "GHOSTNODE_FOREIGN_ADDRESS": "foreign"},
         capture_output=True,
         text=True,

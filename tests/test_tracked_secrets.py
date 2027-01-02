@@ -5,7 +5,12 @@ does not itself contain literals the scanner would flag.
 """
 from pathlib import Path
 
-from scripts.check_tracked_secrets import find_pattern_hits, scan_root, scan_tracked_files
+from scripts.check_tracked_secrets import (
+    find_pattern_hits,
+    scan_root,
+    scan_staged_files,
+    scan_tracked_files,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -67,3 +72,59 @@ def test_scan_root_reports_file_line_and_pattern(tmp_path):
 
 def test_tracked_tree_passes_secret_scan():
     assert scan_tracked_files(ROOT) == []
+
+
+def test_detects_real_chain_identifier_hex64():
+    import hashlib
+
+    txid = hashlib.sha256(b"not-a-real-transaction").hexdigest()
+    assert "chain-identifier-hex64" in _names(f'"txid": "{txid}"')
+
+
+def test_allows_synthetic_hex64_and_lockfile_hashes():
+    import hashlib
+
+    assert find_pattern_hits('"hash": "' + "a1" * 32 + '"') == []
+    assert find_pattern_hits('"hash": "' + "f" * 64 + '"') == []
+    digest = hashlib.sha256(b"dependency").hexdigest()
+    assert find_pattern_hits(f"--hash=sha256:{digest}", "requirements.lock") == []
+    assert "chain-identifier-hex64" in _names(f"--hash=sha256:{digest}")
+
+
+def test_detects_personal_identifiers():
+    host = "pi" + "-server-" + "7"
+    user = "etc" + "mc"
+    assert "personal-hostname" in _names(f"host {host} is up")
+    assert "operator-username" in _names(f"run as {user} please")
+    assert "email-address" in _names("mail " + "someone" + "@" + "private-mail.example.org".replace(".example.org", ".org"))
+    assert "tailnet-ip" in _names("addr " + "100." + "101.2.3")
+    assert "lan-ip" in _names("addr " + "192.168." + "1.55")
+    assert "home-path" in _names("path /" + "home/" + "realuser" + "/data")
+    address = "G" + "1" * 33
+    assert "wallet-address" in _names(f"stake {address}")
+
+
+def test_allows_documented_examples():
+    assert find_pattern_hits("addr " + "192.168." + "1.100") == []
+    assert find_pattern_hits("path /" + "home/" + "testoperator" + "/data") == []
+    assert find_pattern_hits("mail " + "dev" + "@" + "example.com") == []
+
+
+def test_scan_staged_files_flags_staged_leak(tmp_path):
+    import hashlib
+    import subprocess
+
+    subprocess.check_call(["git", "init", "-q"], cwd=tmp_path)
+    txid = hashlib.sha256(b"staged-leak").hexdigest()
+    (tmp_path / "fixture.json").write_text(f'{{"txid": "{txid}"}}\n')
+    subprocess.check_call(["git", "add", "fixture.json"], cwd=tmp_path)
+    assert scan_staged_files(tmp_path) == ["fixture.json:1:chain-identifier-hex64"]
+
+
+def test_pre_commit_hooks_are_wired():
+    config = (ROOT / ".pre-commit-config.yaml").read_text()
+    assert "check_tracked_secrets.py --staged" in config
+    assert "check_tracked_artifacts.py --staged" in config
+    hook = ROOT / ".githooks" / "pre-commit"
+    assert hook.stat().st_mode & 0o111
+    assert "--staged" in hook.read_text()

@@ -123,7 +123,7 @@ def test_pos_detection_rejects_pow_and_incomplete_transactions():
 def test_real_ghost_pos_fixture_fragment_is_detected():
     fixture = Path(__file__).parent / "fixtures" / "ghost_pos_block_1658462_fragment.json"
     block = json.loads(fixture.read_text())
-    assert block["hash"] == "20a4ab0e868c2667ccebee4a7c6f105f9320f5e510a9c32ef3371a13691ee173"
+    assert block["hash"] == "a1" * 32
     assert block["height"] == 1658462
     assert is_pos_transaction(block["tx"][0]) is True
 

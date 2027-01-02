@@ -12,7 +12,7 @@ def test_rpc_probe_is_syntax_valid_and_redacts_payloads(tmp_path):
     assert syntax.returncode == 0, syntax.stderr
     result = subprocess.run(
         ["bash", str(script)],
-        env={**os.environ, "GHOSTNODE_CLI_PATH": str(fake_cli), "GHOSTNODE_DATADIR": str(tmp_path)},
+        env={**os.environ, "GHOSTNODE_CLI_PATH": str(fake_cli), "GHOSTNODE_DATADIR": str(tmp_path), "GHOSTNODE_PROBE_BLOCK_HASH": "a1" * 32, "GHOSTNODE_PROBE_STAKE_TXID": "b2" * 32, "GHOSTNODE_PROBE_WALLET_TXID": "c3" * 32, "GHOSTNODE_PROBE_PREV_TXID": "d4" * 32},
         capture_output=True,
         text=True,
         check=False,
@@ -38,7 +38,7 @@ def test_rpc_probe_classifies_common_readonly_errors(tmp_path):
     script = Path(__file__).parents[1] / "scripts/g5734-rpc-probe.sh"
     result = subprocess.run(
         ["bash", str(script)],
-        env={**os.environ, "GHOSTNODE_CLI_PATH": str(fake_cli), "GHOSTNODE_DATADIR": str(tmp_path)},
+        env={**os.environ, "GHOSTNODE_CLI_PATH": str(fake_cli), "GHOSTNODE_DATADIR": str(tmp_path), "GHOSTNODE_PROBE_BLOCK_HASH": "a1" * 32, "GHOSTNODE_PROBE_STAKE_TXID": "b2" * 32, "GHOSTNODE_PROBE_WALLET_TXID": "c3" * 32, "GHOSTNODE_PROBE_PREV_TXID": "d4" * 32},
         capture_output=True,
         text=True,
         check=False,
