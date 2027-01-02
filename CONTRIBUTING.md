@@ -4,6 +4,20 @@ Use fixture and mock data only. Do not use production RPC, wallet files, or
 production SQLite in tests. Add regression tests for RPC parsing, SQLite
 transactions, locks, reorgs, and reward accounting.
 
+Install the pre-commit checks once per clone so secret-like or personal
+literals (credentials, operator hostname/username, email addresses,
+tailnet/LAN addresses, home paths, wallet addresses, real block hashes
+or txids in fixtures) are rejected before they are committed:
+
+```bash
+pre-commit install            # if you use the pre-commit tool, or:
+git config core.hooksPath .githooks
+```
+
+Both run the same staged-blob scanners that CI runs over the whole
+tracked tree. Fixtures must use synthetic identifiers (a short repeating
+hex unit such as `a1a1...`), never real chain data.
+
 Before submitting changes, run the smallest relevant tests, then broader checks
 when the change warrants them. Typical final checks are:
 
@@ -12,6 +26,7 @@ python -m pytest -q
 python -m compileall -q ghostnode scripts
 git diff --check
 python scripts/check_tracked_artifacts.py
+python scripts/check_tracked_secrets.py
 ```
 
 Do not add generated files, databases, mainnet reports, or credentials.

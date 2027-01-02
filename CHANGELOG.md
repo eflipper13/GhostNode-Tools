@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 0.4.13
+
+- Extend the tracked-file scanner from secrets to personal identifiers:
+  operator hostname/username, email addresses, tailnet and LAN
+  addresses, home-directory paths, wallet addresses and real chain
+  identifiers (64-hex block hashes/txids outside the hash-pinned
+  lockfiles; synthetic repeating-unit fixture ids stay allowed).
+  The scanner gains a `--staged` mode, wired as pre-commit hooks
+  (`.pre-commit-config.yaml` and `.githooks/pre-commit`) so leaks are
+  rejected before commit; CI re-runs it over the whole tracked tree.
+- Remove real chain identifiers from test fixtures and probe-script
+  defaults: fixtures now use synthetic ids and the RPC probe scripts
+  require their block/txid inputs from the environment.
+- No API schema, database, RPC, or reward-accounting changes.
+
 ## 0.4.12
 
 - Audit the hash-locked dependencies for known vulnerabilities with

@@ -1,0 +1,19 @@
+# Local hooks only: no third-party hook downloads. The same checks run
+# in CI (.github/workflows/ci.yml) over the whole tracked tree.
+# Install with: pre-commit install
+# Without the pre-commit tool: git config core.hooksPath .githooks
+repos:
+  - repo: local
+    hooks:
+      - id: ghostnode-secret-privacy-scan
+        name: secret and privacy scan (staged)
+        entry: python3 scripts/check_tracked_secrets.py --staged
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: ghostnode-artifact-policy
+        name: tracked artifact policy (staged)
+        entry: python3 scripts/check_tracked_artifacts.py --staged
+        language: system
+        pass_filenames: false
+        always_run: true

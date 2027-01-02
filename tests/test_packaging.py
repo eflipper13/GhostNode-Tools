@@ -73,4 +73,4 @@ asyncio.run(check())
     assert checked.returncode == 0, checked.stderr
     result = subprocess.run([str(environment / 'bin' / 'ghostnode'), '--version'], cwd=tmp_path,
                             check=True, capture_output=True, text=True)
-    assert '0.4.12' in result.stdout
+    assert '0.4.13' in result.stdout

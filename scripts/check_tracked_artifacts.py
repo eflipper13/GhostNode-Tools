@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import fnmatch
 import subprocess
 import sys
@@ -39,8 +40,18 @@ def tracked_paths() -> list[str]:
     return [path for path in output.decode().split("\0") if path]
 
 
+def staged_paths() -> list[str]:
+    output = subprocess.check_output(
+        ["git", "diff", "--cached", "--name-only", "-z", "--diff-filter=ACM"]
+    )
+    return [path for path in output.decode().split("\0") if path]
+
+
 def main() -> int:
-    rejected = forbidden_paths(tracked_paths())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--staged", action="store_true", help="check staged paths (pre-commit hook)")
+    args = parser.parse_args()
+    rejected = forbidden_paths(staged_paths() if args.staged else tracked_paths())
     if rejected:
         print("Forbidden tracked local artifacts:", file=sys.stderr)
         print("\n".join(rejected), file=sys.stderr)
