@@ -1,0 +1,33 @@
+name: pip-audit
+
+on:
+  push:
+  pull_request:
+  schedule:
+    # Weekly, so advisories published without a commit are still caught.
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install pinned pip-audit
+        run: env -u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL PIP_CONFIG_FILE=/dev/null python -m pip install --no-cache-dir --index-url https://pypi.org/simple 'pip-audit==2.10.1'
+      - name: Audit locked dependencies
+        shell: bash
+        run: |
+          # pip-audit audits exact pins; hash options are for pip, so strip
+          # them into a scratch copy and audit the pinned versions as-is.
+          sed 's/ --hash=[^ ]*//g' requirements.lock > "$RUNNER_TEMP/requirements-audit.txt"
+          sed 's/ --hash=[^ ]*//g' requirements-browser.lock > "$RUNNER_TEMP/requirements-browser-audit.txt"
+          python -m pip_audit --no-deps --disable-pip -r "$RUNNER_TEMP/requirements-audit.txt"
+          python -m pip_audit --no-deps --disable-pip -r "$RUNNER_TEMP/requirements-browser-audit.txt"
