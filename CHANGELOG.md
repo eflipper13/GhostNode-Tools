@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.4.12
+
+- Audit the hash-locked dependencies for known vulnerabilities with
+  pip-audit in CI on every push and pull request, plus a weekly scheduled
+  run so advisories published without a commit are still caught.
+- Refuse a dashboard token file that is accessible to group or other
+  users: no token is loaded and there is no environment fallback, so LAN
+  modes fail closed until the file permissions are fixed (e.g. `chmod 600`).
+- Remove the legacy unpinned `requirements.txt`; `requirements.lock`
+  (exact pins with SHA-256 hashes) is the only supported dependency list.
+- No API schema, database, RPC, or reward-accounting changes.
+
 ## 0.4.11
 
 - Replace the sidebar hexagon with a ghost mark and redraw the favicon

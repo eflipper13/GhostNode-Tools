@@ -8,6 +8,7 @@ import os
 import secrets
 import shutil
 import socket
+import stat
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -148,10 +149,21 @@ def ports_available(settings: NetworkSettings) -> bool:
 
 
 def read_dashboard_token(token_file: str | Path | None = None) -> str | None:
+    """Return the dashboard token, refusing a group/other-accessible file.
+
+    A token file readable or writable by group or other users is treated as
+    compromised: no token is returned and there is no environment fallback,
+    so LAN modes fail closed until the operator fixes the permissions
+    (for example ``chmod 600``).
+    """
     path = token_file or os.environ.get("GHOSTNODE_DASHBOARD_TOKEN_FILE")
     if path:
         try:
-            token = Path(path).expanduser().read_text(encoding="utf-8").strip()
+            target = Path(path).expanduser()
+            mode = target.stat().st_mode
+            if not stat.S_ISREG(mode) or mode & 0o077:
+                return None
+            token = target.read_text(encoding="utf-8").strip()
         except OSError:
             token = ""
     else:

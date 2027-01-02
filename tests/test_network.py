@@ -1,4 +1,5 @@
 import json
+import os
 
 import httpx
 import pytest
@@ -9,7 +10,8 @@ from ghostnode.collectors import network
 from ghostnode.commands import network as network_command
 from ghostnode.config import Config
 from ghostnode.network import (LAN_MODE, LOCALHOST_MODE, TRUSTED_LAN, NetworkSettings,
-                               ports_available, save_network_settings,
+                               ports_available, read_dashboard_token,
+                               save_network_settings,
                                token_is_valid, validate_network_settings)
 from ghostnode.web import create_app
 
@@ -107,6 +109,20 @@ def test_network_config_persistence_is_atomic_and_non_secret(tmp_path):
     save_network_settings(NetworkSettings(LOCALHOST_MODE, None, 44680), path)
     assert (tmp_path / "network.json.previous").exists()
     assert '44679' in (tmp_path / "network.json.previous").read_text()
+
+
+def test_dashboard_token_file_must_be_private(tmp_path, monkeypatch):
+    token_value = "synthetic" + "-token"
+    path = tmp_path / "dashboard-token"
+    path.write_text(token_value + "\n", encoding="utf-8")
+    os.chmod(path, 0o600)
+    assert read_dashboard_token(path) == token_value
+    for mode in (0o640, 0o644, 0o604, 0o666):
+        os.chmod(path, mode)
+        assert read_dashboard_token(path) is None
+    # An insecure token file must not fall back to the environment token.
+    monkeypatch.setenv("GHOSTNODE_DASHBOARD_TOKEN", "env" + "-token")
+    assert read_dashboard_token(path) is None
 
 
 def test_token_comparison_is_constant_time_semantically():

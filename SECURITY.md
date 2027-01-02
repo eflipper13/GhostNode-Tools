@@ -8,7 +8,9 @@ files, and mainnet reports outside the repository.
 The dashboard defaults to `127.0.0.1` and localhost mode has no authentication
 because it is loopback-only. Optional LAN mode binds exactly one assigned
 private IPv4 address. New LAN configurations use `token_required`, which
-requires a bearer token from a private file for every request. An operator may
+requires a bearer token from a private file for every request. A token
+file accessible to group or other users is refused (no token is loaded and
+there is no environment fallback), so keep it owner-only, e.g. `chmod 600`. An operator may
 explicitly select `trusted_lan` for unauthenticated read-only access, but
 administrative endpoints remain token-protected. It rejects wildcard,
 multicast, public, loopback-as-LAN, and IPv6 addresses. There is no default
